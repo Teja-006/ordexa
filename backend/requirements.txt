@@ -3,3 +3,5 @@ uvicorn[standard]>=0.30,<1
 pymongo>=4.13,<5
 pydantic-settings>=2.4,<3
 tzdata
+argon2-cffi>=23
+PyJWT>=2.9,<3
