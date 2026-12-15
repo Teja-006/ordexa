@@ -4,7 +4,7 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
-type Options = { method?: "GET" | "POST"; body?: unknown; token?: string };
+type Options = { method?: "GET" | "POST" | "PUT"; body?: unknown; token?: string };
 
 export async function api<T>(path: string, { method = "GET", body, token }: Options = {}): Promise<T> {
   if (!BASE) throw new Error("EXPO_PUBLIC_API_URL is not set in mobile/.env");

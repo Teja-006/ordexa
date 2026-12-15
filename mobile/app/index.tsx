@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { Button, Card, HelperText, SegmentedButtons, Text, TextInput, useTheme } from "react-native-paper";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "../src/api";
 import { useAuth } from "../src/auth";
@@ -86,6 +87,8 @@ export default function Dashboard() {
         <Text variant="headlineSmall" style={{ color: colors.primary }}>Sri Vrindavan</Text>
         <Button onPress={() => signOut().catch((e) => setError(`Could not sign out: ${e.message}`))}>Sign out</Button>
       </View>
+      <Button mode="contained" onPress={() => router.push("/customers")}>Customers</Button>
+      <Button mode="outlined" onPress={() => router.push("/orders")}>Orders and delivery</Button>
       <SegmentedButtons value={period} onValueChange={setPeriod} buttons={[
         { value: "today", label: "Today" }, { value: "week", label: "Week" },
         { value: "month", label: "Month" }, { value: "custom", label: "Custom" }]} />
