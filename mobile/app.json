@@ -4,26 +4,34 @@
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "ordexa",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sharing",
+      "expo-secure-store",
+      "expo-font"
+    ],
     "android": {
+      "package": "com.srivrindavan.manager",
+      "googleServicesFile": "./google-services.json",
+      "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
+    "ios": {
+      "supportsTablet": true
     },
-    "plugins": [
-      "expo-router",
-      "expo-status-bar"
-    ]
+    "extra": {
+      "eas": {
+        "projectId": "9da5c2f5-1a46-4d33-b887-018bac464954"
+      }
+    }
   }
 }

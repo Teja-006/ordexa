@@ -98,7 +98,19 @@ async def search(q: str = "", view: str = "all", page: int = 1):
         match["expected_delivery_date"] = today if view == "today" else {"$lt": today}
     col = mongo.get_db()["orders"]
     cursor = col.find(match).sort("created_at", -1).skip((max(page, 1) - 1) * 20).limit(20)
-    return {"total": await col.count_documents(match), "items": clean(await cursor.to_list())}
+    items = await cursor.to_list()
+    garments = await (await mongo.get_db()["order_items"].aggregate([
+        {"$match": {"order_id": {"$in": [o["_id"] for o in items]}}},
+        {"$group": {"_id": "$order_id", "n": {"$sum": 1}}}])).to_list()
+    count = {g["_id"]: g["n"] for g in garments}
+    for o in items:
+        o["garments"] = count.get(o["_id"], 0)
+    open_ = {"status": {"$nin": s.CLOSED}}
+    counts = {"all": await col.count_documents({}),
+              "today": await col.count_documents({**open_, "expected_delivery_date": today}),
+              "overdue": await col.count_documents({**open_, "expected_delivery_date": {"$lt": today}}),
+              "ready": await col.count_documents({"status": {"$in": [s.READY, s.OUT]}})}
+    return {"total": await col.count_documents(match), "items": clean(items), "counts": counts}
 
 @router.get("/{order_id}")
 async def detail(order_id: str):

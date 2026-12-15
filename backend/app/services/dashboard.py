@@ -72,7 +72,16 @@ async def build(period: str, start: date | None, end: date | None) -> dict:
     items = (await _aggregate("order_items", [{"$facet": item_facets}]))[0]
     collected = await _aggregate("payments", _sum({"paid_at": window}, "$amount_paise"))
 
+    week = {"$gte": datetime.combine(today - timedelta(days=6), time.min, IST)}
+    trend = await _aggregate("orders", [{"$match": {"created_at": week, "status": {"$ne": s.CANCELLED}}},
+        {"$group": {"_id": {"$dateToString": {"date": "$created_at", "format": "%Y-%m-%d", "timezone": "Asia/Kolkata"}},
+                    "n": {"$sum": "$total_paise"}}}, {"$sort": {"_id": 1}}])
+    recent = await _aggregate("orders", [{"$sort": {"created_at": -1}}, {"$limit": 5},
+        {"$lookup": {"from": "order_items", "localField": "_id", "foreignField": "order_id", "as": "g"}},
+        {"$project": {"_id": 0, "id": {"$toString": "$_id"}, "order_number": 1, "customer_name": 1, "status": 1,
+                      "expected_delivery_date": 1, "garments": {"$size": "$g"}}}])
     return {
+        "trend": [{"day": r["_id"], "paise": r["n"]} for r in trend], "recent_orders": recent,
         "from_date": first, "to_date": last,
         "summary": {
             "active_orders": _n(o["active"]), "orders_received": _n(o["received"]),

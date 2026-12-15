@@ -6,8 +6,8 @@ from app.database import mongo
 
 async def main() -> None:
     username = input("Owner username: ").strip().lower()
-    password = getpass("Password (5+) characters, hidden): ")
-    if not username or len(password) < 5 or password != getpass("Repeat password: "):
+    password = getpass("Password (10+ characters, hidden): ")
+    if not username or len(password) < 10 or password != getpass("Repeat password: "):
         raise SystemExit("Not saved: empty username, short password or passwords differ")
     await mongo.connect()
     try:

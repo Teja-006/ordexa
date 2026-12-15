@@ -2,6 +2,10 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView } from "react-native";
 import { Button, Card, HelperText, SegmentedButtons, Text, TextInput } from "react-native-paper";
+import { BillPhoto } from "../../src/BillPhoto";
+import { shareInvoice } from "../../src/invoice";
+import { Avatar, Card as Box, StatusPill, Tile } from "../../src/ui";
+import { View } from "react-native";
 import { useRequest } from "../../src/request";
 
 type Item = { id: string; name: string; quantity: number; status: string; next?: string; previous?: string };
@@ -55,10 +59,23 @@ export default function OrderDetail() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }} keyboardShouldPersistTaps="handled">
-      <Text variant="headlineSmall">{order.order_number}, {order.customer_name}</Text>
+      <Box style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Avatar name={order.customer_name} />
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium">{order.customer_name}</Text>
+            <Text>{order.order_number}</Text>
+          </View>
+          <StatusPill status={order.status} />
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Tile title="Delivery" value={order.expected_delivery_date.slice(5)} />
+          <Tile title="Total" value={rupees(order.total_paise)} />
+          <Tile title="Balance" value={rupees(balance)} color={balance > 0 ? "#B3261E" : "#2F7A4B"} />
+        </View>
+      </Box>
       <Text>{[order.customer_phone, order.address].filter(Boolean).join(", ")}</Text>
-      <Text>{text(order.status)}, due {order.expected_delivery_date}</Text>
-      <Text>Total {rupees(order.total_paise)}, paid {rupees(order.paid_paise)}, balance {rupees(balance)}</Text>
+      <Button mode="outlined" onPress={() => shareInvoice(id, order.order_number).catch((e) => setError(e.message))}>Invoice PDF / WhatsApp</Button>
       {error ? <HelperText type="error">{error}</HelperText> : null}
       {!closed && <>
         <TextInput mode="outlined" label="Worker or provider (for next update)" value={worker} onChangeText={setWorker} />
@@ -66,7 +83,7 @@ export default function OrderDetail() {
       </>}
       {data.items.map((item) => (
         <Card mode="outlined" key={item.id}>
-          <Card.Title title={`${item.name} × ${item.quantity}`} subtitle={text(item.status)} />
+          <Card.Title title={`${item.name} × ${item.quantity}`} right={() => <View style={{ marginRight: 12 }}><StatusPill status={item.status} /></View>} />
           {!closed && order.status !== "OUT_FOR_DELIVERY" && (
             <Card.Actions>
               {item.previous && <Button disabled={busy} onPress={() => stage(item, item.previous!)}>Back</Button>}
@@ -90,6 +107,7 @@ export default function OrderDetail() {
             { amount_paise: Math.round(Number(amount) * 100), method, idempotency_key: key },
             () => { setAmount(""); setKey(newKey()); })}>Record payment</Button>
       </>}
+      <BillPhoto orderId={id} />
       <Text variant="titleMedium">Payments</Text>
       {data.payments.map((p) => <Text key={p.id}>{new Date(p.paid_at).toLocaleDateString("en-IN")}, {p.method}, {rupees(p.amount_paise)}</Text>)}
       <Text variant="titleMedium">History</Text>

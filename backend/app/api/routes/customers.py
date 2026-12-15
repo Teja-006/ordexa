@@ -25,7 +25,16 @@ async def search(q: str = Query("", max_length=100), page: int = Query(1, ge=1),
     match = {"$or": [{"name": term}, {"phone": term}]} if q else {}
     col = mongo.get_db()["customers"]
     cursor = col.find(match).sort([("name", 1), ("_id", 1)]).skip((page - 1) * page_size).limit(page_size)
-    return {"total": await col.count_documents(match), "items": [_out(d) async for d in cursor]}
+    items = [_out(d) async for d in cursor]
+    stats = await (await mongo.get_db()["orders"].aggregate([
+        {"$match": {"customer_id": {"$in": [ObjectId(i["id"]) for i in items]}, "status": {"$ne": "CANCELLED"}}},
+        {"$group": {"_id": "$customer_id", "orders": {"$sum": 1},
+                    "due": {"$sum": {"$subtract": ["$total_paise", "$paid_paise"]}}}}])).to_list()
+    by_id = {str(x["_id"]): x for x in stats}
+    for i in items:
+        i["orders"] = by_id.get(i["id"], {}).get("orders", 0)
+        i["due_paise"] = by_id.get(i["id"], {}).get("due", 0)
+    return {"total": await col.count_documents(match), "items": items}
 
 @router.post("", status_code=201)
 async def create(body: CustomerIn):

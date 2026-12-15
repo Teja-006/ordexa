@@ -2,6 +2,8 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView } from "react-native";
 import { ActivityIndicator, Button, HelperText, Text, useTheme } from "react-native-paper";
+import { Avatar, Tile } from "../../src/ui";
+import { View } from "react-native";
 import { useRequest } from "../../src/request";
 
 type Profile = {
@@ -31,14 +33,12 @@ export default function CustomerProfile() {
       {error ? <HelperText type="error">{error}</HelperText> : null}
       {!data ? (!error && <ActivityIndicator />) : (
         <>
-          <Text variant="headlineSmall" style={{ color: colors.primary }}>{data.customer.name}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><Avatar name={data.customer.name} size={56} /><Text variant="headlineSmall" style={{ color: colors.primary }}>{data.customer.name}</Text></View>
           {[data.customer.phone, data.customer.address, data.customer.location, data.customer.notes]
             .filter(Boolean).map((line, i) => <Text key={i}>{line}</Text>)}
           <Button mode="outlined" onPress={() => router.push({ pathname: "/customers/form", params: { id } })}>Edit</Button>
           <Button mode="contained" onPress={() => router.push({ pathname: "/orders/new", params: { customerId: id } })}>New order</Button>
-          <Text>Total orders: {data.stats.total_orders}</Text>
-          <Text>Total purchases: {rupees(data.stats.purchase_paise)}</Text>
-          <Text>Pending balance: {rupees(data.stats.pending_paise)}</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}><Tile title="Orders" value={data.stats.total_orders} /><Tile title="Total spent" value={rupees(data.stats.purchase_paise)} /><Tile title="Due" value={rupees(data.stats.pending_paise)} color="#B3261E" /></View>
           {data.stats.first_order_at && <Text>First order: {day(data.stats.first_order_at)}</Text>}
           <Text variant="titleMedium">Orders</Text>
           {data.orders.length === 0 && <Text>No orders yet.</Text>}

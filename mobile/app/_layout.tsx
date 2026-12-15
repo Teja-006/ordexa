@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { ActivityIndicator, Button, PaperProvider, Text } from "react-native-paper";
 import { AuthProvider, useAuth } from "../src/auth";
 import { theme } from "../src/theme";
+import { UpdateGate } from "../src/updates";
 
 function Routes() {
   const { status, restore } = useAuth();
@@ -19,13 +20,12 @@ function Routes() {
     );
   }
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background }, headerStyle: { backgroundColor: theme.colors.background }, headerTintColor: theme.colors.primary, headerShadowVisible: false }}>
       <Stack.Protected guard={status === "signedIn"}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="orders/index" options={{ headerShown: true, title: "Orders" }} />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: "Notifications" }} />
         <Stack.Screen name="orders/new" options={{ headerShown: true, title: "New order" }} />
         <Stack.Screen name="orders/[id]" options={{ headerShown: true, title: "Order" }} />
-        <Stack.Screen name="customers/index" options={{ headerShown: true, title: "Customers" }} />
         <Stack.Screen name="customers/[id]" options={{ headerShown: true, title: "Customer" }} />
         <Stack.Screen name="customers/form" options={{ headerShown: true, title: "Customer details" }} />
       </Stack.Protected>
@@ -40,7 +40,7 @@ export default function RootLayout() {
   return (
     <PaperProvider theme={theme}>
       <AuthProvider>
-        <Routes />
+        <UpdateGate><Routes /></UpdateGate>
       </AuthProvider>
     </PaperProvider>
   );
