@@ -1,35 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Button, HelperText, Text } from "react-native-paper";
 import { useAuth } from "../../src/auth";
 import { palette } from "../../src/theme";
-import { Avatar, Card, Chevron, Page } from "../../src/ui";
-
-export default function More() {
-  const { username, signOut } = useAuth();
-  const [error, setError] = useState("");
-  return (
-    <Page title="More">
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Avatar name={username} size={56} />
-        <View>
-          <Text variant="titleMedium">{username}</Text>
-          <Text style={{ color: palette.muted }}>Store owner</Text>
-        </View>
-      </Card>
-      <Card onPress={() => router.push("/settings")} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <MaterialCommunityIcons name="bell-outline" size={24} color={palette.brown} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: "600" }}>Notifications</Text>
-          <Text style={{ color: palette.muted }}>Daily summary, reminders and history</Text>
-        </View>
-        <Chevron />
-      </Card>
-      {error ? <HelperText type="error">{error}</HelperText> : null}
-      <Button mode="outlined" textColor={palette.red}
-        onPress={() => signOut().catch((e) => setError(`Could not sign out: ${e.message}`))}>Sign out</Button>
-    </Page>
-  );
-}
+import { Avatar } from "../../src/ui";
+const OPTIONS=[ ["instagram","Ordexa Studio","Create posts, stories and captions","/studio"], ["chart-box-outline","Business reports","Sales, collections and production","/reports"], ["bell-outline","Notifications","Reminders and activity","/settings"], ["cog-outline","Settings","Shop and app preferences","/settings"] ] as const;
+export default function More(){const{username,signOut}=useAuth();const[error,setError]=useState("");return <View style={{flex:1,backgroundColor:palette.background,padding:20,paddingTop:18,gap:17}}><View style={{gap:3}}><Text style={{fontSize:27,fontWeight:"800",color:palette.text}}>More</Text><Text style={{fontSize:13,color:palette.muted}}>Your shop tools and preferences</Text></View><View style={{backgroundColor:palette.brown,borderRadius:22,padding:18,flexDirection:"row",alignItems:"center",gap:13}}><Avatar name={username} size={54}/><View style={{flex:1}}><Text style={{fontSize:18,fontWeight:"800",color:"#FFFDF8"}}>{username}</Text><Text style={{fontSize:12,color:"#E8D7C7"}}>Sri Vrindavan team</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color="#FFFDF8"/></View>{OPTIONS.map(([icon,title,subtitle,path])=><Pressable key={title} onPress={()=>router.push(path as never)} style={{backgroundColor:palette.surface,borderRadius:17,borderWidth:1,borderColor:palette.border,padding:15,flexDirection:"row",alignItems:"center",gap:13}}><View style={{width:43,height:43,borderRadius:14,backgroundColor:"#F0E4D5",alignItems:"center",justifyContent:"center"}}><MaterialCommunityIcons name={icon} size={23} color={palette.brown}/></View><View style={{flex:1,gap:2}}><Text style={{fontWeight:"800",color:palette.text,fontSize:14}}>{title}</Text><Text style={{fontSize:12,color:palette.muted}}>{subtitle}</Text></View><MaterialCommunityIcons name="chevron-right" size={22} color={palette.muted}/></Pressable>)}{error?<HelperText type="error">{error}</HelperText>:null}<Button mode="outlined" textColor={palette.red} style={{borderColor:"#DDBFB4",marginTop:3}} onPress={()=>signOut().catch(e=>setError(`Could not sign out: ${e.message}`))}>Sign out</Button></View>}

@@ -50,7 +50,11 @@ def open_order(order: dict):
 @router.post("", status_code=201)
 async def create(body: OrderIn):
     db = mongo.get_db()
-    customer = await find("customers", body.customer_id)
+    customer = await find("customers", body.customer_id) if body.customer_id else None
+    if body.request_id:
+        done = await db["orders"].find_one({"request_id": body.request_id})
+        if done:
+            return {"id": str(done["_id"])}
     subtotal = sum(i.quantity * i.rate_paise + i.extra_paise for i in body.items)
     if body.discount_paise > subtotal:
         raise HTTPException(422, "Discount is more than the order value")
@@ -60,13 +64,16 @@ async def create(body: OrderIn):
         raise HTTPException(422, "Advance is more than the total")
 
     async def work(session):
+        cust = customer or body.new_customer.model_dump() | {"_id": ObjectId(), "created_at": now()}
+        if not customer:
+            await db["customers"].insert_one(cust, session=session)
         counter = await db["counters"].find_one_and_update(
             {"_id": "order"}, {"$inc": {"n": 1}}, upsert=True,
             return_document=ReturnDocument.AFTER, session=session)
-        order = body.model_dump(exclude={"items", "advance", "customer_id"}, mode="json") | {
+        order = body.model_dump(exclude={"items", "advance", "customer_id", "new_customer"}, mode="json") | {
             "_id": ObjectId(), "order_number": f"SV-{counter['n']:05d}",
-            "customer_id": customer["_id"], "customer_name": customer["name"],
-            "customer_phone": customer["phone"], "address": customer["address"],
+            "customer_id": cust["_id"], "customer_name": cust["name"],
+            "customer_phone": cust["phone"], "address": cust["address"],
             "status": "ORDER_PLACED", "subtotal_paise": subtotal, "total_paise": total,
             "paid_paise": paid, "created_at": now()}
         await db["orders"].insert_one(order, session=session)
@@ -82,6 +89,9 @@ async def create(body: OrderIn):
     try:
         return {"id": await transaction(work)}
     except DuplicateKeyError:
+        existing = await db["orders"].find_one({"request_id": body.request_id}) if body.request_id else None
+        if existing:
+            return {"id": str(existing["_id"])}
         raise HTTPException(409, "This order was already saved. Check the order list")
 
 @router.get("")
@@ -98,19 +108,7 @@ async def search(q: str = "", view: str = "all", page: int = 1):
         match["expected_delivery_date"] = today if view == "today" else {"$lt": today}
     col = mongo.get_db()["orders"]
     cursor = col.find(match).sort("created_at", -1).skip((max(page, 1) - 1) * 20).limit(20)
-    items = await cursor.to_list()
-    garments = await (await mongo.get_db()["order_items"].aggregate([
-        {"$match": {"order_id": {"$in": [o["_id"] for o in items]}}},
-        {"$group": {"_id": "$order_id", "n": {"$sum": 1}}}])).to_list()
-    count = {g["_id"]: g["n"] for g in garments}
-    for o in items:
-        o["garments"] = count.get(o["_id"], 0)
-    open_ = {"status": {"$nin": s.CLOSED}}
-    counts = {"all": await col.count_documents({}),
-              "today": await col.count_documents({**open_, "expected_delivery_date": today}),
-              "overdue": await col.count_documents({**open_, "expected_delivery_date": {"$lt": today}}),
-              "ready": await col.count_documents({"status": {"$in": [s.READY, s.OUT]}})}
-    return {"total": await col.count_documents(match), "items": clean(items), "counts": counts}
+    return {"total": await col.count_documents(match), "items": clean(await cursor.to_list())}
 
 @router.get("/{order_id}")
 async def detail(order_id: str):
@@ -136,15 +134,42 @@ async def set_stage(item_id: str, body: StageIn):
         item = await find("order_items", item_id, session)
         order = await find("orders", str(item["order_id"]), session)
         open_order(order)
-        if order["status"] == s.OUT or body.status not in flow(item["maggam"]):
-            raise HTTPException(409, "That stage change is not allowed")
-        await db["order_items"].update_one({"_id": item["_id"]}, {"$set": {"status": body.status}}, session=session)
+        item_flow = flow(item["maggam"])
+        if order["status"] == s.OUT or order["status"] in s.CLOSED:
+            raise HTTPException(409, "This order cannot be changed at its current status")
+
+        # Only allow one adjacent step forward or backward. This prevents
+        # accidentally skipping cutting, maggam or stitching stages.
+        current_index = item_flow.index(item["status"]) if item["status"] in item_flow else -1
+        allowed = set()
+        if current_index >= 0:
+            if current_index + 1 < len(item_flow):
+                allowed.add(item_flow[current_index + 1])
+            if current_index > 0:
+                allowed.add(item_flow[current_index - 1])
+        if body.status not in allowed:
+            raise HTTPException(409, "Move this garment one step forward or backward")
+
+        await db["order_items"].update_one(
+            {"_id": item["_id"]}, {"$set": {"status": body.status}}, session=session
+        )
         items = await db["order_items"].find({"order_id": order["_id"]}, session=session).to_list()
-        order_flow = flow(True)
-        lowest = min((i["status"] for i in items), key=order_flow.index)
-        change = {"status": lowest}
-        if lowest == s.READY:
-            change["ready_at"] = now()
+
+        # Derive the order's overall status from the least-progressed garment.
+        # Normalize progress because garments with maggam have extra stages.
+        progress = []
+        for garment in items:
+            garment_flow = flow(garment.get("maggam", False))
+            status = garment.get("status", "ORDER_PLACED")
+            index = garment_flow.index(status) if status in garment_flow else 0
+            ratio = index / max(1, len(garment_flow) - 1)
+            progress.append((ratio, status))
+
+        all_ready = bool(items) and all(i.get("status") == s.READY for i in items)
+        if all_ready:
+            change = {"status": s.READY, "ready_at": now()}
+        else:
+            change = {"status": min(progress, key=lambda entry: entry[0])[1]}
         await db["orders"].update_one({"_id": order["_id"]}, {"$set": change}, session=session)
         await history(order["_id"], item["status"], body.status, session,
                       item_id=item["_id"], worker=body.worker, note=body.note)

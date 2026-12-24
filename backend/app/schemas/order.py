@@ -1,6 +1,7 @@
 from datetime import date
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from app.schemas.customer import CustomerIn
 
 class ItemIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -23,7 +24,9 @@ class PaymentIn(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=64)
 
 class OrderIn(BaseModel):
-    customer_id: str
+    customer_id: str | None = None
+    new_customer: CustomerIn | None = None  # created in the same transaction as the order
+    request_id: str | None = Field(None, max_length=64)  # makes retries safe
     expected_delivery_date: date
     delivery_method: Literal["PICKUP", "HOME"] = "PICKUP"
     notes: str = Field("", max_length=1000)
@@ -31,6 +34,12 @@ class OrderIn(BaseModel):
     gst_percent: float = Field(0, ge=0, le=28)
     items: list[ItemIn] = Field(min_length=1, max_length=50)
     advance: PaymentIn | None = None
+
+    @model_validator(mode="after")
+    def one_customer(self):
+        if bool(self.customer_id) == bool(self.new_customer):
+            raise ValueError("Give either customer_id or new_customer")
+        return self
 
 class StageIn(BaseModel):
     status: str

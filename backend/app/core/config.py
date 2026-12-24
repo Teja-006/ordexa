@@ -1,5 +1,5 @@
 from functools import lru_cache
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     shop_gstin: str = ""
     cron_secret: SecretStr = SecretStr("")
     min_app_version: str = "1.0.0"
+    vision_api_key: SecretStr = Field(SecretStr(""), validation_alias=AliasChoices("GOOGLE_CLOUD_VISION_API_KEY", "VISION_API_KEY"))
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-flash-latest"
 
 @lru_cache
 def get_settings() -> Settings:

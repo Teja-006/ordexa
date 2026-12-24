@@ -26,7 +26,8 @@ export default function Customers() {
   return (
     <>
       <ListPage title="Customers">
-        <Searchbar placeholder="Search customers" value={q} onChangeText={(t) => { setQ(t); setPage(1); }} />
+        <Searchbar placeholder="Search customers" value={q} onChangeText={(t) => { setQ(t); setPage(1); }} style={{ backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: palette.border }} inputStyle={{ minHeight: 48, fontSize: 15 }} />
+        <Text style={{ color: palette.muted, fontSize: 13 }}>{result.total} customers</Text>
         {error ? <HelperText type="error">{error}</HelperText> : null}
         <FlatList data={result.items} keyExtractor={(c) => c.id} contentContainerStyle={{ gap: 8, paddingBottom: 90 }}
           ListEmptyComponent={<Text>No customers found.</Text>}

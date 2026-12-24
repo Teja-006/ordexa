@@ -8,6 +8,7 @@ INDEXES = {
     "users": [IndexModel("username", unique=True)],
     "customers": [IndexModel("phone"), IndexModel("name")],  # phone is NOT unique
     "orders": [IndexModel("order_number", unique=True),
+               IndexModel("request_id", unique=True, partialFilterExpression={"request_id": {"$type": "string"}}),
                IndexModel([("customer_id", UP), ("created_at", DOWN)]),
                IndexModel([("status", UP), ("expected_delivery_date", UP)])],
     "order_items": [IndexModel("order_id"), IndexModel("status")],

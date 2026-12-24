@@ -23,10 +23,12 @@ function Routes() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background }, headerStyle: { backgroundColor: theme.colors.background }, headerTintColor: theme.colors.primary, headerShadowVisible: false }}>
       <Stack.Protected guard={status === "signedIn"}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: "Notifications" }} />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings" }} />
+        <Stack.Screen name="studio" options={{ headerShown: false }} />
+        <Stack.Screen name="scan" options={{ headerShown: true, title: "Scan bill" }} />
         <Stack.Screen name="orders/new" options={{ headerShown: true, title: "New order" }} />
-        <Stack.Screen name="orders/[id]" options={{ headerShown: true, title: "Order" }} />
-        <Stack.Screen name="customers/[id]" options={{ headerShown: true, title: "Customer" }} />
+        <Stack.Screen name="orders/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="customers/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="customers/form" options={{ headerShown: true, title: "Customer details" }} />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
