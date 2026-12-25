@@ -12,7 +12,8 @@
       "expo-status-bar",
       "expo-sharing",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker"
     ],
     "android": {
       "package": "com.srivrindavan.manager",
