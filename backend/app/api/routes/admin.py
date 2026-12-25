@@ -1,0 +1,302 @@
+from datetime import datetime, timedelta, timezone
+
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.core.security import current_user, hasher, require_roles
+from app.database import mongo
+from app.schemas.admin import UserCreate, UserUpdate
+
+
+router = APIRouter(tags=["admin"])
+
+
+def safe_user(doc: dict, now: datetime) -> dict:
+    seen = doc.get("last_seen_at")
+
+    online = bool(
+        seen
+        and seen >= now - timedelta(minutes=2)
+        and doc.get("is_active", True)
+    )
+
+    role = doc.get("role", "staff")
+
+    result = {
+        "id": str(doc["_id"]),
+        "username": doc["username"],
+        "display_name": doc.get("display_name", doc["username"]),
+        "email": doc.get("email"),
+        "role": role,
+        "is_active": doc.get("is_active", True),
+        "online": online,
+        "last_seen_at": seen,
+        "created_at": doc.get("created_at"),
+    }
+
+    # This permission exists only for Family accounts.
+    if role == "family":
+        result["permissions"] = {
+            "view_financial_reports": doc.get(
+                "permissions", {}
+            ).get("view_financial_reports", False)
+        }
+
+    return result
+
+
+@router.get("/admin/users")
+async def list_users(
+    actor: dict = Depends(require_roles("owner")),
+):
+    now = datetime.now(timezone.utc)
+
+    docs = (
+        await mongo.get_db()["users"]
+        .find({})
+        .sort("username", 1)
+        .to_list()
+    )
+
+    items = [safe_user(doc, now) for doc in docs]
+
+    return {
+        "items": items,
+        "total": len(items),
+        "online": sum(1 for item in items if item["online"]),
+    }
+
+
+@router.post("/admin/users", status_code=201)
+async def create_user(
+    body: UserCreate,
+    actor: dict = Depends(require_roles("owner")),
+):
+    db = mongo.get_db()
+    username = body.username.strip().lower()
+    email = str(body.email).strip().lower()
+
+    if await db["users"].find_one({"username": username}):
+        raise HTTPException(409, "Username already exists")
+
+    if await db["users"].find_one({"email": email}):
+        raise HTTPException(409, "Email address already exists")
+
+    now = datetime.now(timezone.utc)
+
+    doc = {
+        "username": username,
+        "display_name": body.display_name.strip(),
+        "email": email,
+        "password_hash": hasher.hash(body.password),
+        "role": body.role,
+        "is_active": True,
+        "token_version": 0,
+        "failed_attempts": 0,
+        "locked_until": None,
+        "created_at": now,
+    }
+
+    if body.role == "family":
+        doc["permissions"] = {
+            "view_financial_reports": body.view_financial_reports
+        }
+
+    result = await db["users"].insert_one(doc)
+
+    await db["audit_logs"].insert_one({
+        "actor_id": actor["_id"],
+        "actor_username": actor["username"],
+        "action": "user.created",
+        "entity_type": "user",
+        "entity_id": str(result.inserted_id),
+        "created_at": now,
+        "details": {
+            "username": username,
+            "role": body.role,
+            "email": email,
+            "view_financial_reports": (
+                body.view_financial_reports
+                if body.role == "family"
+                else None
+            ),
+        },
+    })
+
+    doc["_id"] = result.inserted_id
+
+    return safe_user(doc, now)
+
+
+@router.patch("/admin/users/{user_id}")
+async def update_user(
+    user_id: str,
+    body: UserUpdate,
+    actor: dict = Depends(require_roles("owner")),
+):
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(404, "User not found")
+
+    db = mongo.get_db()
+
+    target = await db["users"].find_one({
+        "_id": ObjectId(user_id)
+    })
+
+    if not target:
+        raise HTTPException(404, "User not found")
+
+    if target["_id"] == actor["_id"]:
+        raise HTTPException(
+            409,
+            "You cannot change your own account here",
+        )
+
+    if target.get("role") == "owner":
+        raise HTTPException(
+            403,
+            "The Main Owner account is protected",
+        )
+
+    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+
+    if not changes:
+        return safe_user(target, datetime.now(timezone.utc))
+
+    old_role = target.get("role", "staff")
+    new_role = changes.get("role", old_role)
+
+    # Only Family accounts can have this permission.
+    if "view_financial_reports" in changes and new_role != "family":
+        raise HTTPException(
+            400,
+            "Financial report access is available only for Family accounts",
+        )
+
+    update_fields = {}
+
+    for field in ("display_name", "email", "is_active", "role"):
+        if field in changes:
+            update_fields[field] = changes[field]
+
+    if "email" in update_fields:
+        update_fields["email"] = str(
+            update_fields["email"]
+        ).strip().lower()
+
+        duplicate = await db["users"].find_one({
+            "email": update_fields["email"],
+            "_id": {"$ne": target["_id"]},
+        })
+
+        if duplicate:
+            raise HTTPException(
+                409,
+                "Email address already exists",
+            )
+
+    # Changing away from Family removes its financial permission.
+    if old_role == "family" and new_role != "family":
+        update_fields["permissions"] = {}
+
+    # Changing to Family starts with financial access disabled.
+    if old_role != "family" and new_role == "family":
+        update_fields["permissions"] = {
+            "view_financial_reports": False
+        }
+
+    # Owner can change the permission only for Family accounts.
+    if "view_financial_reports" in changes:
+        update_fields["permissions.view_financial_reports"] = (
+            changes["view_financial_reports"]
+        )
+
+    update_query = {"$set": update_fields}
+
+    if changes.get("is_active") is False:
+        update_query["$inc"] = {"token_version": 1}
+
+    await db["users"].update_one(
+        {"_id": target["_id"]},
+        update_query,
+    )
+
+    now = datetime.now(timezone.utc)
+
+    audit_details = {
+        key: value
+        for key, value in changes.items()
+    }
+
+    await db["audit_logs"].insert_one({
+        "actor_id": actor["_id"],
+        "actor_username": actor["username"],
+        "action": "user.updated",
+        "entity_type": "user",
+        "entity_id": user_id,
+        "created_at": now,
+        "details": audit_details,
+    })
+
+    updated = await db["users"].find_one({
+        "_id": target["_id"]
+    })
+
+    return safe_user(updated, now)
+
+
+@router.get("/admin/audit")
+async def audit_logs(
+    actor: dict = Depends(require_roles("owner", "developer")),
+    user_id: str | None = None,
+    action: str | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=100),
+):
+    match = {}
+
+    if user_id and ObjectId.is_valid(user_id):
+        match["actor_id"] = ObjectId(user_id)
+
+    if action:
+        match["action"] = action
+
+    col = mongo.get_db()["audit_logs"]
+
+    items = (
+        await col.find(match)
+        .sort("created_at", -1)
+        .skip((page - 1) * page_size)
+        .limit(page_size)
+        .to_list()
+    )
+
+    for item in items:
+        item["id"] = str(item.pop("_id"))
+
+        if isinstance(item.get("actor_id"), ObjectId):
+            item["actor_id"] = str(item["actor_id"])
+
+    return {
+        "items": items,
+        "total": await col.count_documents(match),
+        "page": page,
+    }
+
+
+@router.get("/admin/sessions")
+async def active_sessions(
+    actor: dict = Depends(require_roles("owner", "developer")),
+):
+    now = datetime.now(timezone.utc)
+
+    docs = await mongo.get_db()["users"].find({
+        "is_active": {"$ne": False}
+    }).to_list()
+
+    items = [safe_user(doc, now) for doc in docs]
+
+    return {
+        "items": items,
+        "online": sum(1 for item in items if item["online"]),
+    }

@@ -4,12 +4,12 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Table
-from app.core.security import current_user
+from app.core.security import require_roles
 from app.database import mongo
 from app.models import stages as s
 from app.services.dashboard import IST
 
-router = APIRouter(tags=["reports"], dependencies=[Depends(current_user)])
+router = APIRouter(tags=["reports"], dependencies=[Depends(require_roles("owner"))])
 FORMATS = {"day": "%Y-%m-%d", "week": "%G-W%V", "month": "%Y-%m"}
 
 async def rows(collection: str, pipeline: list) -> list:

@@ -1,12 +1,32 @@
+
 import * as SecureStore from "expo-secure-store";
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { api, ApiError } from "./api";
 
 const KEY = "owner_token";
+
 type Status = "loading" | "signedOut" | "signedIn" | "offline";
+type Role = "owner" | "family" | "staff" | "developer";
+
+type UserResponse = {
+  username: string;
+  display_name: string;
+  role: Role;
+  is_active: boolean;
+};
+
 type Auth = {
   status: Status;
   username: string;
+  displayName: string;
+  role: Role;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   restore: () => Promise<void>;
@@ -17,52 +37,118 @@ const Context = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [role, setRole] = useState<Role>("staff");
 
   const restore = useCallback(async () => {
     setStatus("loading");
+
     try {
       const token = await SecureStore.getItemAsync(KEY);
-      if (!token) return setStatus("signedOut");
-      const me = await api<{ username: string }>("/auth/me", { token });
+
+      if (!token) {
+        setUsername("");
+        setDisplayName("");
+        setRole("staff");
+        setStatus("signedOut");
+        return;
+      }
+
+      const me = await api<UserResponse>("/auth/me", { token });
+      console.log("LOGIN USER:", me.username);
+console.log("LOGIN ROLE:", me.role);
+console.log("LOGIN ACTIVE:", me.is_active);
+      if (!me.is_active) {
+        await SecureStore.deleteItemAsync(KEY);
+        setUsername("");
+        setDisplayName("");
+        setRole("staff");
+        setStatus("signedOut");
+        return;
+      }
+
       setUsername(me.username);
+      setDisplayName(me.display_name);
+      setRole(me.role);
       setStatus("signedIn");
+      console.log("AUTH STATE: SIGNED IN");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         await SecureStore.deleteItemAsync(KEY);
+        setUsername("");
+        setDisplayName("");
+        setRole("staff");
         setStatus("signedOut");
       } else {
-        setStatus("offline"); // keep the session when the server is unreachable
+        setStatus("offline");
       }
     }
   }, []);
 
-  useEffect(() => { restore(); }, [restore]);
+  useEffect(() => {
+    restore();
+  }, [restore]);
 
   const signIn = async (name: string, password: string) => {
     const res = await api<{ access_token: string }>("/auth/login", {
-      method: "POST", body: { username: name, password },
+      method: "POST",
+      body: {
+        username: name,
+        password,
+      },
     });
+
     await SecureStore.setItemAsync(KEY, res.access_token);
     await restore();
   };
 
-  // Throws if the server cannot be reached, so the session is not silently left valid.
   const signOut = async () => {
     const token = await SecureStore.getItemAsync(KEY);
+
     try {
-      if (token) await api("/auth/logout", { method: "POST", token });
+      if (token) {
+        await api("/auth/logout", {
+          method: "POST",
+          token,
+        });
+      }
     } catch (e) {
-      if (!(e instanceof ApiError && e.status === 401)) throw e;
+      if (!(e instanceof ApiError && e.status === 401)) {
+        throw e;
+      }
     }
+
     await SecureStore.deleteItemAsync(KEY);
+
+    setUsername("");
+    setDisplayName("");
+    setRole("staff");
     setStatus("signedOut");
   };
 
-  return <Context.Provider value={{ status, username, signIn, signOut, restore }}>{children}</Context.Provider>;
+  return (
+    <Context.Provider
+      value={{
+        status,
+        username,
+        displayName,
+        role,
+        signIn,
+        signOut,
+        restore,
+      }}
+    >
+      {children}
+    </Context.Provider>
+  );
 }
 
 export function useAuth() {
   const value = useContext(Context);
-  if (!value) throw new Error("useAuth must be used inside AuthProvider");
+
+  if (!value) {
+    throw new Error("useAuth must be used inside AuthProvider");
+  }
+
   return value;
 }

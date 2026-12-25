@@ -6,6 +6,7 @@ _client: AsyncMongoClient | None = None
 
 INDEXES = {
     "users": [IndexModel("username", unique=True)],
+    "audit_logs": [IndexModel([("created_at", DOWN)]), IndexModel([("actor_id", UP), ("created_at", DOWN)])],
     "customers": [IndexModel("phone"), IndexModel("name")],  # phone is NOT unique
     "orders": [IndexModel("order_number", unique=True),
                IndexModel("request_id", unique=True, partialFilterExpression={"request_id": {"$type": "string"}}),

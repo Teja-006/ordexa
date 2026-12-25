@@ -7,6 +7,7 @@ import { UpdateGate } from "../src/updates";
 
 function Routes() {
   const { status, restore } = useAuth();
+  console.log("ROOT ROUTE STATUS:", status);
   if (status === "loading" || status === "offline") {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16, backgroundColor: theme.colors.background }}>

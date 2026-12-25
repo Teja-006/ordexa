@@ -16,6 +16,8 @@ async def login(body: LoginRequest):
     users = mongo.get_db()["users"]
     user = await users.find_one({"username": body.username.strip().lower()})
     now = datetime.now(timezone.utc)
+    if user and user.get("is_active") is False:
+        raise HTTPException(403, "This account is disabled. Contact the owner")
     if user and user.get("locked_until") and user["locked_until"] > now:
         raise HTTPException(429, f"Too many attempts. Try again in {LOCK_MINUTES} minutes")
     valid = verify_password(user["password_hash"] if user else DUMMY_HASH, body.password)
@@ -35,7 +37,7 @@ async def login(body: LoginRequest):
 
 @router.get("/me", response_model=UserResponse)
 async def me(user: dict = Depends(current_user)):
-    return UserResponse(username=user["username"])
+    return {"username": user["username"], "display_name": user.get("display_name", user["username"]), "role": user.get("role", "staff"), "is_active": user.get("is_active", True)}
 
 @router.post("/logout", status_code=204)
 async def logout(user: dict = Depends(current_user)):

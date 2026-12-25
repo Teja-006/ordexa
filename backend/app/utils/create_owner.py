@@ -6,8 +6,8 @@ from app.database import mongo
 
 async def main() -> None:
     username = input("Owner username: ").strip().lower()
-    password = getpass("Password (10+ characters, hidden): ")
-    if not username or len(password) < 10 or password != getpass("Repeat password: "):
+    password = getpass("Password ( 5+ characters, hidden): ")
+    if not username or len(password) < 5 or password != getpass("Repeat password: "):
         raise SystemExit("Not saved: empty username, short password or passwords differ")
     await mongo.connect()
     try:
@@ -15,7 +15,7 @@ async def main() -> None:
         if await users.find_one({"username": {"$ne": username}}):
             raise SystemExit("Not saved: an owner with another username already exists")
         await users.update_one({"username": username}, {
-            "$set": {"password_hash": hasher.hash(password), "failed_attempts": 0, "locked_until": None},
+            "$set": {"password_hash": hasher.hash(password), "failed_attempts": 0, "locked_until": None, "role": "owner", "display_name": "Main Owner", "is_active": True},
             "$inc": {"token_version": 1}}, upsert=True)
         print("Owner saved")
     finally:
