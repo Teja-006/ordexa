@@ -6,7 +6,10 @@ import {
   Text, TextInput,
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { shareInvoice } from "../../src/invoice";
+import {
+  shareInvoice,
+  sendInvoiceToCustomer,
+} from "../../src/invoice";
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
 import { Avatar, StatusPill, Tile } from "../../src/ui";
@@ -202,11 +205,39 @@ export default function OrderDetail() {
           </Text>
         </View>
 
-        <Button mode="outlined" icon="file-pdf-box"
-          onPress={() => shareInvoice(id, order.order_number).catch((e) => setError(e.message))}
-          style={{ borderColor: palette.border, borderRadius: 14 }}>
-          Invoice PDF / WhatsApp
-        </Button>
+        
+<View style={{ gap: 10 }}>
+  <Button
+    mode="contained"
+    icon="whatsapp"
+    buttonColor="#218C55"
+    textColor="#FFFFFF"
+    style={{ borderRadius: 14 }}
+    onPress={() =>
+      sendInvoiceToCustomer(
+        order.customer_phone,
+        order.customer_name,
+        order.order_number
+      ).catch((e) => setError(e.message))
+    }
+  >
+    Send to Customer on WhatsApp
+  </Button>
+
+  <Button
+    mode="outlined"
+    icon="file-pdf-box"
+    textColor={palette.brown}
+    onPress={() =>
+      shareInvoice(id, order.order_number)
+        .catch((e) => setError(e.message))
+    }
+    style={{ borderColor: palette.border, borderRadius: 14 }}
+  >
+    Share Invoice PDF
+  </Button>
+</View>
+
 
         {error ? <HelperText type="error">{error}</HelperText> : null}
 
