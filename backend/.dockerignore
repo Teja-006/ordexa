@@ -1,5 +1,10 @@
 .env
-.venv
-tests
-backups
+.env.*
+!.env.example
+.git
 __pycache__
+.pytest_cache
+.venv
+venv
+backups
+*.pyc

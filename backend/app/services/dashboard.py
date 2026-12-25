@@ -56,7 +56,7 @@ async def build(period: str, start: date | None, end: date | None) -> dict:
         "active": _count(active),
         "received": _count(received),
         "sales": _sum(received, "$total_paise"),
-        "in_production": _count({"status": {"$nin": s.CLOSED + [s.READY, s.OUT]}}),
+        "in_production": _count({"status": {"$nin": s.CLOSED + [s.READY, s.OUT, "ORDER_PLACED"]}}),
         "ready": _count({"status": s.READY}),
         "pending": _sum(unpaid, {"$subtract": ["$total_paise", "$paid_paise"]}),
     }

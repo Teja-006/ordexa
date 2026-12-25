@@ -1,41 +1,38 @@
-"""Stateless: images are processed in memory and never stored, logged or returned."""
-import asyncio
-import logging
+"""In-memory document processing. Images are never persisted or logged."""
 import re
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints
+from typing import Annotated
 from app.core.security import current_user
 from app.database import mongo
 from app.services import ocr
 
 router = APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(current_user)])
-log = logging.getLogger(__name__)
-Image = str
+
+ImageBase64 = Annotated[str, StringConstraints(min_length=16, max_length=7_000_000)]
 
 class ProcessIn(BaseModel):
-    receipt_images: list[Image] = Field([], max_length=4)
-    sheet_images: list[Image] = Field([], max_length=4)
+    model_config = ConfigDict(extra="forbid")
+    receipt_images: list[ImageBase64] = Field(default_factory=list, max_length=4)
+    sheet_images: list[ImageBase64] = Field(default_factory=list, max_length=4)
 
 @router.post("/process")
-async def process(body: ProcessIn):
-    images = body.receipt_images + body.sheet_images
-    if not images:
-        raise HTTPException(422, "Add at least one photo")
-    if any(len(i) > 6_000_000 or not re.fullmatch(r"[A-Za-z0-9+/=]+", i) for i in images):
-        raise HTTPException(422, "A photo is invalid or too large")
+async def process(body: ProcessIn, user: dict = Depends(current_user)):
+    if not body.receipt_images and not body.sheet_images:
+        raise HTTPException(422, "Add at least one photo.")
+    if len(body.receipt_images) + len(body.sheet_images) > 8:
+        raise HTTPException(422, "Maximum 8 images per scan.")
+    if sum(len(x) for x in body.receipt_images + body.sheet_images) > 28_000_000:
+        raise HTTPException(413, "Combined image payload is too large. Submit fewer or smaller images.")
     try:
-        (receipt, r_conf), (sheet, s_conf) = await asyncio.gather(
-            ocr.read_pages(body.receipt_images), ocr.read_pages(body.sheet_images))
-        if not receipt and not sheet:
-            raise ocr.OcrError("No text found. Take clearer, well-lit photos")
-        extracted = await ocr.structure(receipt, sheet)
-    except ocr.OcrError as e:
-        log.warning("Scan failed: %s", e)
-        raise HTTPException(502, str(e))
-    digits = re.sub(r"[\s\-()]", "", extracted.phone)
+        extracted = await ocr.process_images(body.receipt_images, body.sheet_images)
+    except ocr.OcrError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    digits = re.sub(r"\D", "", extracted.phone or "")
     matches = []
     if len(digits) >= 7:
-        found = await mongo.get_db()["customers"].find({"phone": digits}).limit(5).to_list()
-        matches = [{"id": str(c["_id"]), "name": c["name"], "phone": c["phone"]} for c in found]
-    return {"extracted": extracted, "matches": matches, "receipt_text": receipt, "sheet_text": sheet,
-            "confidence": {"receipt": r_conf, "sheet": s_conf}}
+        found = await mongo.get_db()["customers"].find({"phone": {"$in": [digits, "+" + digits]}}).limit(5).to_list()
+        matches = [{"id": str(c["_id"]), "name": c.get("name", ""), "phone": c.get("phone", "")} for c in found]
+    return {"extracted": extracted.model_dump(), "matches": matches,
+            "requires_owner_confirmation": True, "images_persisted": False}

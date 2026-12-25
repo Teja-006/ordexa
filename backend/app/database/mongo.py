@@ -18,8 +18,9 @@ INDEXES = {
                  IndexModel("idempotency_key", unique=True)],  # blocks double submits
     "invoices": [IndexModel("invoice_number", unique=True), IndexModel("order_id")],
     "bill_scans": [IndexModel("order_id"), IndexModel("verification_status")],
+    "studio_drafts": [IndexModel([("owner_id", UP), ("created_at", DOWN)]), IndexModel("status")],
     "order_history": [IndexModel([("order_id", UP), ("changed_at", DOWN)])],
-    "notifications": [IndexModel([("created_at", DOWN)])],
+    "notifications": [IndexModel([("user_id", UP), ("created_at", DOWN)])],
 }
 
 async def connect() -> None:
