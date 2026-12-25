@@ -1,10 +1,24 @@
-import logging
+
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
-from app.api.routes import scans, auth, customers, reports, dashboard, health, invoices, notifications, orders, version, studio
+
+from app.api.routes import (
+    scans,
+    auth,
+    customers,
+    reports,
+    dashboard,
+    health,
+    invoices,
+    notifications,
+    orders,
+    version,
+    studio,
+    admin,
+)
 from app.database import mongo
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -12,7 +26,28 @@ async def lifespan(_: FastAPI):
     yield
     await mongo.close()
 
-app = FastAPI(title="Sri Vrindavan API", version="1.0.0", lifespan=lifespan)
-for module in (health, auth, dashboard, customers, orders, invoices, notifications, version, reports, studio):
+
+app = FastAPI(
+    title="Sri Vrindavan API",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+for module in (
+    health,
+    auth,
+    dashboard,
+    customers,
+    orders,
+    invoices,
+    notifications,
+    version,
+    reports,
+    studio,
+    admin,
+):
     app.include_router(module.router, prefix="/api/v1")
+
+
 app.include_router(scans.router, prefix="/api/v1")
