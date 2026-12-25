@@ -27,6 +27,7 @@ function Routes() {
         <Stack.Screen name="studio" options={{ headerShown: false }} />
         <Stack.Screen name="scan" options={{ headerShown: true, title: "Scan bill" }} />
         <Stack.Screen name="orders/new" options={{ headerShown: true, title: "New order" }} />
+        <Stack.Screen name="orders/manual" options={{ headerShown: true, title: "Manual order entry" }} />
         <Stack.Screen name="orders/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="customers/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="customers/form" options={{ headerShown: true, title: "Customer details" }} />

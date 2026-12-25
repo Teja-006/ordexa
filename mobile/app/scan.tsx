@@ -1,6 +1,6 @@
 
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, ScrollView, View } from "react-native";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
@@ -83,6 +83,9 @@ const formatApiDate = (date: Date) => {
 };
 
 export default function NewOrderScan() {
+  const { customerId: selectedCustomerId, customerName: selectedCustomerName, customerPhone: selectedCustomerPhone, customerAddress: selectedCustomerAddress } = useLocalSearchParams<{
+    customerId?: string; customerName?: string; customerPhone?: string; customerAddress?: string; customerMode?: string;
+  }>();
   const request = useRequest();
 
   const [photos, setPhotos] = useState<{
@@ -95,9 +98,9 @@ export default function NewOrderScan() {
   const [result, setResult] = useState<Result | null>(null);
   const [showText, setShowText] = useState(false);
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [name, setName] = useState(selectedCustomerName ?? "");
+  const [phone, setPhone] = useState(selectedCustomerPhone ?? "");
+  const [address, setAddress] = useState(selectedCustomerAddress ?? "");
   const [billNo, setBillNo] = useState("");
 
   const [rows, setRows] = useState<Row[]>([]);
@@ -108,7 +111,7 @@ export default function NewOrderScan() {
 
   const [dueDate, setDueDate] = useState<Date | null>(null);
 
-  const [customerId, setCustomerId] = useState("new");
+  const [customerId, setCustomerId] = useState(selectedCustomerId ?? "new");
   const [checked, setChecked] = useState(false);
 
   const [key] = useState(newKey);
@@ -176,15 +179,15 @@ export default function NewOrderScan() {
       const x = r.extracted;
 
       setResult(r);
-      setName(x.customer_name);
-      setPhone(x.phone);
-      setAddress(x.address);
+      setName(selectedCustomerId ? (selectedCustomerName ?? x.customer_name) : x.customer_name);
+      setPhone(selectedCustomerId ? (selectedCustomerPhone ?? x.phone) : x.phone);
+      setAddress(selectedCustomerId ? (selectedCustomerAddress ?? "") : x.address);
       setBillNo(x.bill_number);
 
       setAdvance(str(x.advance));
       setMode(x.payment_mode === "ONLINE" ? "UPI" : "CASH");
 
-      setCustomerId(r.matches[0]?.id ?? "new");
+      setCustomerId(selectedCustomerId ?? "new");
       setLoose(x.unassigned_measurements);
 
       setRows(
@@ -266,12 +269,6 @@ export default function NewOrderScan() {
 
     if (!name.trim()) {
       return setError("Enter the customer name");
-    }
-
-    if (!digits && customerId === "new") {
-      return setError(
-        "Enter the phone number, or confirm the order has none by entering the customer later"
-      );
     }
 
     if (digits && !/^\+?\d{7,15}$/.test(digits)) {
@@ -419,7 +416,12 @@ export default function NewOrderScan() {
           {busy ? "Reading documents…" : "Continue to AI processing"}
         </Button>
 
-        <Button onPress={() => router.replace("/customers")}>
+        <Button onPress={() => router.push({
+          pathname: "/orders/manual",
+          params: {
+            ...(selectedCustomerId ? { customerId: selectedCustomerId, customerName: selectedCustomerName ?? "", customerPhone: selectedCustomerPhone ?? "" } : {}),
+          },
+        })}>
           Enter order manually instead
         </Button>
       </ScrollView>
@@ -465,10 +467,22 @@ export default function NewOrderScan() {
 
       <Text variant="titleMedium">Customer</Text>
 
-      {field("Name", name, setName, "customer_name")}
-      {field("Phone", phone, setPhone, "phone", true)}
+      {selectedCustomerId ? (
+        <Card style={{ backgroundColor: palette.surface }}>
+          <Card.Content style={{ gap: 4 }}>
+            <Text variant="titleMedium">{selectedCustomerName || name}</Text>
+            <Text style={{ color: palette.muted }}>{selectedCustomerPhone || phone}</Text>
+            <HelperText type="info">This order will be saved under the selected customer.</HelperText>
+          </Card.Content>
+        </Card>
+      ) : (
+        <>
+          {field("Name", name, setName, "customer_name")}
+          {field("Phone", phone, setPhone, "phone", true)}
+        </>
+      )}
 
-      {result.matches.length > 0 ? (
+      {!selectedCustomerId && result.matches.length > 0 ? (
         <>
           <HelperText type="info">
             This number belongs to a saved customer.
@@ -487,14 +501,14 @@ export default function NewOrderScan() {
           />
         </>
       ) : (
-        !phone.trim() && (
-          <HelperText type="error">
-            No phone found. Please enter it to avoid duplicate customers.
+        !selectedCustomerId && !phone.trim() && (
+          <HelperText type="info">
+            No phone number was found. You can still create this customer using their name.
           </HelperText>
         )
       )}
 
-      {field("Address", address, setAddress, "address")}
+      {!selectedCustomerId ? field("Address", address, setAddress, "address") : null}
 
       <Text variant="titleMedium">Bill</Text>
 
