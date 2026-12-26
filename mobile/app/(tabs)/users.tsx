@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Button,
   Chip,
@@ -36,6 +37,7 @@ const roles: EditableRole[] = ["family", "staff", "developer"];
 
 export default function UsersScreen() {
   useAppearance();
+  const insets = useSafeAreaInsets();
   const request = useRequest();
 
   const [items, setItems] = useState<User[]>([]);
@@ -216,7 +218,8 @@ export default function UsersScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: palette.background }}
       contentContainerStyle={{
-        padding: 16,
+        paddingHorizontal: 16,
+        paddingTop: insets.top + 16,
         paddingBottom: 28,
         gap: 14,
       }}

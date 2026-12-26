@@ -2,6 +2,7 @@
 import { useCallback, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, HelperText, Text } from "react-native-paper";
 
 import { useRequest } from "../../src/request";
@@ -429,6 +430,7 @@ function AuditCard({ log }: { log: Log }) {
 
 export default function AuditScreen() {
   useAppearance();
+  const insets = useSafeAreaInsets();
 
   const request = useRequest();
 
@@ -474,7 +476,8 @@ export default function AuditScreen() {
         backgroundColor: palette.background,
       }}
       contentContainerStyle={{
-        padding: 18,
+        paddingHorizontal: 18,
+        paddingTop: insets.top + 18,
         paddingBottom: 30,
         gap: 13,
       }}
