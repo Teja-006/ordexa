@@ -215,7 +215,7 @@ export default function OrderDetail() {
 
   const request = useRequest();
   const insets = useSafeAreaInsets();
-
+  
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -425,7 +425,7 @@ export default function OrderDetail() {
       <ScrollView
         contentContainerStyle={{
           padding: 16,
-          paddingTop: 12,
+          paddingTop: insets.top + 12,
           paddingBottom: 28 + insets.bottom,
           gap: 14,
         }}
