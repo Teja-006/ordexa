@@ -31,24 +31,18 @@ def now():
 # WORKFLOW
 # ---------------------------------------------------------
 
+
 def flow(maggam: bool) -> list[str]:
-    """
-    Returns the workflow for a garment.
-
-    With Maggam:
-    ORDER_PLACED -> CUTTING -> MAGGAM -> STITCHING -> READY
-
-    Without Maggam:
-    ORDER_PLACED -> CUTTING -> STITCHING -> READY
-    """
-
     stages = [
         s.ORDER_PLACED,
         s.CUTTING,
     ]
 
     if maggam:
-        stages.append(s.MAGGAM)
+        stages.extend([
+            s.MAGGAM_PENDING,
+            s.MAGGAM,
+        ])
 
     stages.extend([
         s.STITCHING,
@@ -58,21 +52,18 @@ def flow(maggam: bool) -> list[str]:
     return stages
 
 
-def stage_rank(status: str) -> int:
-    """
-    Common progress ranking for orders containing garments
-    with and without Maggam.
-    """
 
+def stage_rank(status: str) -> int:
     ranks = {
         s.ORDER_PLACED: 0,
         s.CUTTING: 1,
-        s.MAGGAM: 2,
-        s.STITCHING: 3,
-        s.READY: 4,
+        s.MAGGAM_PENDING: 2,
+        s.MAGGAM: 3,
+        s.STITCHING: 4,
+        s.READY: 5,
     }
-
     return ranks.get(status, 0)
+
 
 
 def clean(value):
@@ -353,6 +344,7 @@ async def search(
     view: str = "all",
     page: int = 1,
 ):
+    db = mongo.get_db()
     match: dict = {}
 
     if q.strip():
@@ -375,23 +367,35 @@ async def search(
     if view == "ready":
         match["status"] = s.READY
 
-    elif view in ("today", "overdue"):
-        match["status"] = {
-            "$nin": s.CLOSED
+    elif view in ("today", "due_today"):
+        match["status"] = {"$nin": s.CLOSED}
+        match["expected_delivery_date"] = today
+
+    elif view == "overdue":
+        match["status"] = {"$nin": s.CLOSED}
+        match["expected_delivery_date"] = {"$lt": today}
+
+    elif view == "at_stitching":
+        stitching_ids = await db["order_items"].distinct(
+            "order_id",
+            {"status": s.STITCHING},
+        )
+        match["status"] = {"$nin": s.CLOSED}
+        match["_id"] = {"$in": stitching_ids}
+
+    elif view == "unpaid":
+        match["status"] = {"$ne": s.CANCELLED}
+        match["$expr"] = {
+            "$gt": ["$total_paise", "$paid_paise"]
         }
 
-        match["expected_delivery_date"] = (
-            today
-            if view == "today"
-            else {"$lt": today}
-        )
-
-    collection = mongo.get_db()["orders"]
+    collection = db["orders"]
+    page = max(page, 1)
 
     cursor = (
         collection.find(match)
         .sort("created_at", -1)
-        .skip((max(page, 1) - 1) * 20)
+        .skip((page - 1) * 20)
         .limit(20)
     )
 

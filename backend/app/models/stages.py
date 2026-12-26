@@ -1,10 +1,13 @@
 
 ORDER_PLACED = "ORDER_PLACED"
 CUTTING = "CUTTING"
-MAGGAM = "MAGGAM"
-STITCHING = "STITCHING"
 
+MAGGAM_PENDING = "MAGGAM_PENDING"
+MAGGAM = "MAGGAM"
+
+STITCHING = "STITCHING"
 READY = "READY_FOR_DELIVERY"
+
 DELIVERED = "DELIVERED"
 CANCELLED = "CANCELLED"
 
@@ -13,6 +16,7 @@ CLOSED = [DELIVERED, CANCELLED]
 ALL_STAGES = [
     ORDER_PLACED,
     CUTTING,
+    MAGGAM_PENDING,
     MAGGAM,
     STITCHING,
     READY,
@@ -24,7 +28,7 @@ def flow(maggam: bool) -> list[str]:
     stages = [ORDER_PLACED, CUTTING]
 
     if maggam:
-        stages.append(MAGGAM)
+        stages.extend([MAGGAM_PENDING, MAGGAM])
 
     stages.extend([STITCHING, READY])
     return stages
