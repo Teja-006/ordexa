@@ -12,7 +12,7 @@ def period_range(
     period: str,
     today: date,
     start: date | None,
-    end: date | None
+    end: date | None,
 ) -> tuple[date, date]:
     if period == "custom":
         if not start or not end or start > end:
@@ -73,7 +73,7 @@ def _n(rows: list) -> int:
 async def build(
     period: str,
     start: date | None,
-    end: date | None
+    end: date | None,
 ) -> dict:
 
     today = datetime.now(IST).date()
@@ -105,7 +105,7 @@ async def build(
     stitching_ids = await _aggregate(
         "order_items",
         [
-            {"$match": {"status": {"$in": s.STITCHING}}},
+            {"$match": {"status": {"$in": [s.STITCHING]}}},
             {"$group": {"_id": "$order_id"}},
         ],
     )
@@ -114,7 +114,7 @@ async def build(
     cutting_ids = await _aggregate(
         "order_items",
         [
-            {"$match": {"status": {"$in": s.CUTTING}}},
+            {"$match": {"status": {"$in": [s.CUTTING]}}},
             {"$group": {"_id": "$order_id"}},
         ],
     )
@@ -152,15 +152,16 @@ async def build(
     # Main order dashboard calculations
     facets = {
         "active": _count(active),
+
         "received": _count(received),
+
         "sales": _sum(received, "$total_paise"),
 
         "in_production": _count({
             "status": {
                 "$nin": s.CLOSED + [
                     s.READY,
-                    s.OUT,
-                    "ORDER_PLACED",
+                    s.ORDER_PLACED,
                 ]
             }
         }),
@@ -187,12 +188,12 @@ async def build(
     o = order_result[0] if order_result else {}
 
     # Production stage calculations
+    # Every $in condition must receive an array.
     groups = {
-        "cutting": s.CUTTING,
-        "maggam": s.MAGGAM,
-        "stitching": s.STITCHING,
+        "cutting": [s.CUTTING],
+        "maggam": [s.MAGGAM],
+        "stitching": [s.STITCHING],
         "ready": [s.READY],
-        "out_for_delivery": [s.OUT],
     }
 
     item_facets = {
@@ -321,7 +322,7 @@ async def build(
 
         "production": {
             "pending": await mongo.get_db()["order_items"].count_documents(
-                {"status": "ORDER_PLACED"}
+                {"status": s.ORDER_PLACED}
             ),
             **{
                 key: _n(value)

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pymongo import ReturnDocument
 from app.core.security import create_token, current_user, hasher, verify_password
 from app.database import mongo
-from app.schemas.auth import LoginRequest, TokenResponse, UserResponse
+from app.schemas.auth import LoginRequest, TokenResponse, UserResponse, ProfileUpdate
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger(__name__)
@@ -37,7 +37,83 @@ async def login(body: LoginRequest):
 
 @router.get("/me", response_model=UserResponse)
 async def me(user: dict = Depends(current_user)):
-    return {"username": user["username"], "display_name": user.get("display_name", user["username"]), "role": user.get("role", "staff"), "is_active": user.get("is_active", True)}
+    return {
+        "username": user["username"],
+        "display_name": user.get("display_name", user["username"]),
+        "email": user.get("email"),
+        "role": user.get("role", "staff"),
+        "is_active": user.get("is_active", True),
+    }
+
+
+@router.patch("/me", response_model=UserResponse)
+async def update_my_profile(body: ProfileUpdate, user: dict = Depends(current_user)):
+    changes = body.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(400, "No profile changes supplied")
+
+    updates = {}
+    changed_fields = []
+    details = {"changed_fields": []}
+
+    if "display_name" in changes:
+        name = (changes["display_name"] or "").strip()
+        if not name:
+            raise HTTPException(422, "Display name cannot be empty")
+        if name != user.get("display_name", user["username"]):
+            updates["display_name"] = name
+            changed_fields.append("display_name")
+            details["display_name"] = {
+                "before": user.get("display_name", user["username"]),
+                "after": name,
+            }
+
+    if "email" in changes:
+        email = changes["email"]
+        if email:
+            duplicate = await mongo.get_db()["users"].find_one({
+                "email": email,
+                "_id": {"$ne": user["_id"]},
+            })
+            if duplicate:
+                raise HTTPException(409, "Email address is already used by another account")
+        if email != user.get("email"):
+            updates["email"] = email
+            changed_fields.append("email")
+            details["email_changed"] = True
+
+    if not updates:
+        return {
+            "username": user["username"],
+            "display_name": user.get("display_name", user["username"]),
+            "email": user.get("email"),
+            "role": user.get("role", "staff"),
+            "is_active": user.get("is_active", True),
+        }
+
+    db = mongo.get_db()
+    await db["users"].update_one({"_id": user["_id"]}, {"$set": updates})
+    details["changed_fields"] = changed_fields
+    now = datetime.now(timezone.utc)
+    await db["audit_logs"].insert_one({
+        "actor_id": user["_id"],
+        "actor_username": user.get("username", "unknown"),
+        "event": "PROFILE",
+        "action": "profile.updated",
+        "entity_type": "user",
+        "entity_id": user.get("username"),
+        "created_at": now,
+        "details": details,
+    })
+
+    updated = await db["users"].find_one({"_id": user["_id"]})
+    return {
+        "username": updated["username"],
+        "display_name": updated.get("display_name", updated["username"]),
+        "email": updated.get("email"),
+        "role": updated.get("role", "staff"),
+        "is_active": updated.get("is_active", True),
+    }
 
 @router.post("/logout", status_code=204)
 async def logout(user: dict = Depends(current_user)):

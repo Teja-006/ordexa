@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
@@ -34,7 +35,6 @@ def safe_user(doc: dict, now: datetime) -> dict:
         "created_at": doc.get("created_at"),
     }
 
-    # This permission exists only for Family accounts.
     if role == "family":
         result["permissions"] = {
             "view_financial_reports": doc.get(
@@ -73,6 +73,7 @@ async def create_user(
     actor: dict = Depends(require_roles("owner")),
 ):
     db = mongo.get_db()
+
     username = body.username.strip().lower()
     email = str(body.email).strip().lower()
 
@@ -158,7 +159,10 @@ async def update_user(
             "The Main Owner account is protected",
         )
 
-    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    changes = body.model_dump(
+        exclude_unset=True,
+        exclude_none=True,
+    )
 
     if not changes:
         return safe_user(target, datetime.now(timezone.utc))
@@ -166,8 +170,10 @@ async def update_user(
     old_role = target.get("role", "staff")
     new_role = changes.get("role", old_role)
 
-    # Only Family accounts can have this permission.
-    if "view_financial_reports" in changes and new_role != "family":
+    if (
+        "view_financial_reports" in changes
+        and new_role != "family"
+    ):
         raise HTTPException(
             400,
             "Financial report access is available only for Family accounts",
@@ -195,25 +201,41 @@ async def update_user(
                 "Email address already exists",
             )
 
-    # Changing away from Family removes its financial permission.
-    if old_role == "family" and new_role != "family":
-        update_fields["permissions"] = {}
-
-    # Changing to Family starts with financial access disabled.
-    if old_role != "family" and new_role == "family":
-        update_fields["permissions"] = {
-            "view_financial_reports": False
+    # Build the permissions object as one update field.
+    # This avoids conflicting MongoDB parent/dotted-path updates.
+    if old_role == "family" and new_role == "family":
+        current_permissions = target.get("permissions", {})
+        permissions = {
+            "view_financial_reports": current_permissions.get(
+                "view_financial_reports", False
+            )
         }
 
-    # Owner can change the permission only for Family accounts.
-    if "view_financial_reports" in changes:
-        update_fields["permissions.view_financial_reports"] = (
-            changes["view_financial_reports"]
-        )
+        if "view_financial_reports" in changes:
+            permissions["view_financial_reports"] = (
+                changes["view_financial_reports"]
+            )
+
+        update_fields["permissions"] = permissions
+
+    elif new_role == "family":
+        update_fields["permissions"] = {
+            "view_financial_reports": changes.get(
+                "view_financial_reports", False
+            )
+        }
+
+    elif old_role == "family":
+        update_fields["permissions"] = {}
 
     update_query = {"$set": update_fields}
 
-    if changes.get("is_active") is False:
+    # Invalidate existing tokens when deactivating an account
+    # or changing its role.
+    if (
+        changes.get("is_active") is False
+        or new_role != old_role
+    ):
         update_query["$inc"] = {"token_version": 1}
 
     await db["users"].update_one(
@@ -253,7 +275,15 @@ async def audit_logs(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
 ):
-    match = {}
+    # Exclude old generic middleware records such as api.post,
+    # api.patch and api.delete. Keep the original records in MongoDB.
+    match = {
+        "action": {
+            "$not": {
+                "$regex": "^api\\."
+            }
+        }
+    }
 
     if user_id and ObjectId.is_valid(user_id):
         match["actor_id"] = ObjectId(user_id)
@@ -263,7 +293,7 @@ async def audit_logs(
 
     col = mongo.get_db()["audit_logs"]
 
-    items = (
+    docs = (
         await col.find(match)
         .sort("created_at", -1)
         .skip((page - 1) * page_size)
@@ -271,11 +301,39 @@ async def audit_logs(
         .to_list()
     )
 
-    for item in items:
+    items = []
+
+    for item in docs:
         item["id"] = str(item.pop("_id"))
 
         if isinstance(item.get("actor_id"), ObjectId):
             item["actor_id"] = str(item["actor_id"])
+
+        # Developers can read audit events but should not see
+        # financial information inside audit details.
+        if actor.get("role") == "developer":
+            details = item.get("details") or {}
+
+            sensitive_keys = {
+                "amount",
+                "amount_paise",
+                "total_paise",
+                "paid_paise",
+                "balance_paise",
+                "sales_paise",
+                "pending_paise",
+                "collected_paise",
+                "profit",
+                "revenue",
+            }
+
+            item["details"] = {
+                key: value
+                for key, value in details.items()
+                if key.lower() not in sensitive_keys
+            }
+
+        items.append(item)
 
     return {
         "items": items,
