@@ -189,7 +189,6 @@ async def update_user(
         update_fields["email"] = str(
             update_fields["email"]
         ).strip().lower()
-
         duplicate = await db["users"].find_one({
             "email": update_fields["email"],
             "_id": {"$ne": target["_id"]},
@@ -263,7 +262,6 @@ async def update_user(
     updated = await db["users"].find_one({
         "_id": target["_id"]
     })
-
     return safe_user(updated, now)
 
 
