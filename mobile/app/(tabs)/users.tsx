@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
-  ActivityIndicator,
   Button,
   Chip,
   Divider,
@@ -13,6 +12,8 @@ import {
 
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
+import { useAppearance } from "../../src/appearance";
+import { ListSkeleton } from "../../src/ui";
 
 type Role = "owner" | "family" | "staff" | "developer";
 type EditableRole = Exclude<Role, "owner">;
@@ -34,6 +35,7 @@ type User = {
 const roles: EditableRole[] = ["family", "staff", "developer"];
 
 export default function UsersScreen() {
+  useAppearance();
   const request = useRequest();
 
   const [items, setItems] = useState<User[]>([]);
@@ -502,7 +504,7 @@ export default function UsersScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator color={palette.brown} />
+          <ListSkeleton rows={3} />
         ) : items.length === 0 ? (
           <Text style={{ color: palette.muted }}>
             No user accounts found.
@@ -549,7 +551,7 @@ export default function UsersScreen() {
                     backgroundColor: user.online ? "#E5F2E5" : "#EFEAE4",
                   }}
                   textStyle={{
-                    color: user.online ? "#39834A" : palette.muted,
+                    color: user.online ? "palette.secondary" : palette.muted,
                     fontWeight: "800",
                     fontSize: 10,
                   }}
@@ -770,7 +772,7 @@ export default function UsersScreen() {
                 </Text>
                 <Text
                   style={{
-                    color: user.is_active ? "#39834A" : palette.red,
+                    color: user.is_active ? palette.secondary : palette.red,
                     fontWeight: "700",
                   }}
                 >

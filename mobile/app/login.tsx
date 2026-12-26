@@ -1,24 +1,14 @@
-
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  View,
-} from "react-native";
-import {
-  Button,
-  HelperText,
-  Text,
-  TextInput,
-} from "react-native-paper";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Button, HelperText, Text, TextInput } from "react-native-paper";
 import { useAuth } from "../src/auth";
+import { useAppearance } from "../src/appearance";
 import { palette } from "../src/theme";
 
 export default function Login() {
+  useAppearance();
   const { signIn } = useAuth();
-
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -30,12 +20,9 @@ export default function Login() {
       setError("Please enter your username and password.");
       return;
     }
-
     if (busy) return;
-
     setBusy(true);
     setError("");
-
     try {
       await signIn(username.trim(), password);
     } catch (e) {
@@ -44,265 +31,43 @@ export default function Login() {
     }
   };
 
+  const dark = palette.background === "#090814";
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: palette.dark }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          paddingHorizontal: 25,
-          paddingVertical: 35,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Branding */}
-        <View
-          style={{
-            alignItems: "center",
-            marginBottom: 38,
-          }}
-        >
-          <View
-            style={{
-              width: 76,
-              height: 76,
-              borderRadius: 24,
-              backgroundColor: "#3D2419",
-              borderWidth: 1,
-              borderColor: "#745034",
-              alignItems: "center",
-              justifyContent: "center",
-              marginBottom: 16,
-            }}
-          >
-            <MaterialCommunityIcons
-              name="hanger"
-              size={43}
-              color={palette.gold}
-            />
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 22, paddingVertical: 28 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={{ alignItems: "center", marginBottom: 26, gap: 8 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 21, backgroundColor: palette.gold, alignItems: "center", justifyContent: "center", shadowColor: palette.gold, shadowOpacity: 0.22, shadowRadius: 12, elevation: 4 }}>
+            <MaterialCommunityIcons name="content-cut" size={34} color="#17152B" />
           </View>
-
-          <Text
-            style={{
-              fontSize: 43,
-              fontWeight: "700",
-              letterSpacing: 1,
-              color: "#F7F1E8",
-            }}
-          >
-            Ordexa
-          </Text>
-
-          <Text
-            style={{
-              fontSize: 17,
-              color: "#D7C5B2",
-              marginTop: 3,
-              letterSpacing: 0.5,
-            }}
-          >
-            Sri Vrindavan
-          </Text>
-
-          <View
-            style={{
-              width: 45,
-              height: 3,
-              backgroundColor: palette.gold,
-              borderRadius: 3,
-              marginTop: 17,
-              marginBottom: 13,
-            }}
-          />
-
-          <Text
-            style={{
-              fontSize: 13,
-              color: "#BDAA97",
-              letterSpacing: 1.2,
-            }}
-          >
-            YOUR SHOP. YOUR WORKFLOW.
-          </Text>
+          <Text style={{ fontSize: 35, fontWeight: "900", letterSpacing: -1.1, color: palette.text }}>Sri Vrindavan</Text>
+          <Text style={{ fontSize: 13, color: palette.muted, letterSpacing: 0.4 }}>GARMENT MANAGEMENT</Text>
+          <View style={{ height: 3, width: 42, borderRadius: 3, backgroundColor: palette.gold, marginTop: 5 }} />
         </View>
 
-        {/* Login card */}
-        <View
-          style={{
-            backgroundColor: palette.surface,
-            borderRadius: 25,
-            padding: 24,
-            borderWidth: 1,
-            borderColor: "#E9DCCB",
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 27,
-              fontWeight: "700",
-              color: "#30251F",
-            }}
-          >
-            Welcome back
-          </Text>
+        <View style={{ backgroundColor: palette.surface, borderRadius: 26, padding: 22, borderWidth: 1, borderColor: palette.border, gap: 12, shadowColor: "#090814", shadowOpacity: dark ? 0.2 : 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>
+          <View style={{ gap: 4, marginBottom: 5 }}>
+            <Text style={{ fontSize: 27, fontWeight: "900", letterSpacing: -0.7, color: palette.text }}>Welcome back</Text>
+            <Text style={{ fontSize: 14, color: palette.muted }}>Sign in to continue to your workspace.</Text>
+          </View>
 
-          <Text
-            style={{
-              fontSize: 14,
-              color: "#81746A",
-              marginTop: 5,
-              marginBottom: 25,
-            }}
-          >
-            Sign in to continue to your workspace.
-          </Text>
+          <Text style={{ fontSize: 11, fontWeight: "900", letterSpacing: 1, color: palette.muted }}>USERNAME</Text>
+          <TextInput mode="outlined" placeholder="Enter your username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} editable={!busy} returnKeyType="next" outlineColor={palette.border} activeOutlineColor={palette.gold} textColor={palette.text} placeholderTextColor={palette.muted} style={{ backgroundColor: palette.background, fontSize: 15, height: 54 }} left={<TextInput.Icon icon="account-outline" color={palette.muted} />} />
 
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "600",
-              color: "#554338",
-              marginBottom: 7,
-            }}
-          >
-            USERNAME
-          </Text>
+          <Text style={{ fontSize: 11, fontWeight: "900", letterSpacing: 1, color: palette.muted, marginTop: 5 }}>PASSWORD</Text>
+          <TextInput mode="outlined" placeholder="Enter your password" value={password} onChangeText={setPassword} secureTextEntry={!showPassword} editable={!busy} autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={submit} outlineColor={palette.border} activeOutlineColor={palette.gold} textColor={palette.text} placeholderTextColor={palette.muted} style={{ backgroundColor: palette.background, fontSize: 15, height: 54 }} left={<TextInput.Icon icon="lock-outline" color={palette.muted} />} right={<TextInput.Icon icon={showPassword ? "eye-off-outline" : "eye-outline"} color={palette.muted} onPress={() => setShowPassword(!showPassword)} forceTextInputFocus={false} />} />
 
-          <TextInput
-            mode="outlined"
-            placeholder="Enter your username"
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy}
-            returnKeyType="next"
-            outlineColor="#E5D8C9"
-            activeOutlineColor={palette.brown}
-            textColor="#30251F"
-            style={{
-              backgroundColor: "#F8F2E9",
-              fontSize: 16,
-              height: 55,
-            }}
-          />
+          {error ? <HelperText type="error" visible style={{ paddingHorizontal: 0 }}>{error}</HelperText> : null}
 
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "600",
-              color: "#554338",
-              marginTop: 19,
-              marginBottom: 7,
-            }}
-          >
-            PASSWORD
-          </Text>
-
-          <TextInput
-            mode="outlined"
-            placeholder="Enter your password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            editable={!busy}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="go"
-            onSubmitEditing={submit}
-            outlineColor="#E5D8C9"
-            activeOutlineColor={palette.brown}
-            textColor="#30251F"
-            style={{
-              backgroundColor: "#F8F2E9",
-              fontSize: 16,
-              height: 55,
-            }}
-            right={
-              <TextInput.Icon
-                icon={showPassword ? "eye-off-outline" : "eye-outline"}
-                onPress={() => setShowPassword(!showPassword)}
-                forceTextInputFocus={false}
-              />
-            }
-          />
-
-          {error ? (
-            <HelperText
-              type="error"
-              visible
-              style={{ fontSize: 13, marginTop: 5 }}
-            >
-              {error}
-            </HelperText>
-          ) : null}
-
-          <Button
-            mode="contained"
-            onPress={submit}
-            loading={busy}
-            disabled={busy || !username.trim() || !password}
-            buttonColor={palette.brown}
-            textColor="#FFFDF8"
-            contentStyle={{
-              height: 55,
-              flexDirection: "row-reverse",
-            }}
-            labelStyle={{
-              fontSize: 16,
-              fontWeight: "700",
-              letterSpacing: 0.3,
-            }}
-            style={{
-              borderRadius: 13,
-              marginTop: 25,
-            }}
-            icon="arrow-right"
-          >
+          <Button mode="contained" onPress={submit} loading={busy} disabled={busy || !username.trim() || !password} buttonColor={palette.gold} textColor="#17152B" contentStyle={{ height: 54, flexDirection: "row-reverse" }} labelStyle={{ fontSize: 15, fontWeight: "900", letterSpacing: 0.2 }} style={{ borderRadius: 15, marginTop: 8 }} icon="arrow-right">
             {busy ? "Signing in..." : "Sign in"}
           </Button>
 
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "center",
-              alignItems: "center",
-              marginTop: 22,
-            }}
-          >
-            <MaterialCommunityIcons
-              name="shield-lock-outline"
-              size={15}
-              color="#9B8878"
-            />
-
-            <Text
-              style={{
-                fontSize: 12,
-                color: "#9B8878",
-                marginLeft: 6,
-              }}
-            >
-              Authorized shop access only
-            </Text>
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 7, gap: 7 }}>
+            <MaterialCommunityIcons name="shield-lock-outline" size={15} color={palette.muted} />
+            <Text style={{ fontSize: 12, color: palette.muted }}>Authorized shop access only</Text>
           </View>
         </View>
-
-        {/* Footer */}
-        <Text
-          style={{
-            color: "#A99480",
-            fontSize: 12,
-            textAlign: "center",
-            marginTop: 28,
-          }}
-        >
-          ORDEXA · SRI VRINDAVAN
-        </Text>
+        <Text style={{ color: palette.muted, fontSize: 10, textAlign: "center", marginTop: 22, letterSpacing: 1 }}>ORDEXA  ·  SRI VRINDAVAN</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

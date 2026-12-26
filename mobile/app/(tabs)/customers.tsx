@@ -5,10 +5,12 @@ import { Button, HelperText, Searchbar, Text } from "react-native-paper";
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
 import { Avatar, Card, Chevron, Fab, ListPage, rupees } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 
 type Customer = { id: string; name: string; phone: string; orders: number; due_paise: number };
 
 export default function Customers() {
+  useAppearance();
   const request = useRequest();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);

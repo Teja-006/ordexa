@@ -1,3 +1,4 @@
+import { useAppearance } from "../src/appearance";
 import { useEffect, useState } from "react";
 import { ScrollView } from "react-native";
 import { Button, HelperText, List, Switch, Text, TextInput } from "react-native-paper";
@@ -7,6 +8,7 @@ import { useRequest } from "../src/request";
 type Data = { prefs: { daily_enabled: boolean; daily_time: string }; history: { id: string; body: string }[] };
 
 export default function Settings() {
+  useAppearance();
   const request = useRequest();
   const [data, setData] = useState<Data | null>(null);
   const [message, setMessage] = useState("");

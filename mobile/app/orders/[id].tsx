@@ -4,12 +4,11 @@ import { useCallback, useState } from "react";
 import {
   Alert,
   Linking,
+  Pressable,
   ScrollView,
   View,
-  Pressable,
 } from "react-native";
 import {
-  ActivityIndicator,
   Button,
   HelperText,
   SegmentedButtons,
@@ -17,13 +16,15 @@ import {
   TextInput,
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import {
   shareInvoice,
   sendInvoiceToCustomer,
 } from "../../src/invoice";
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
-import { Avatar, StatusPill, Tile } from "../../src/ui";
+import { Avatar, StatusPill, Tile, ListSkeleton } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 
 type Item = {
   id: string;
@@ -69,8 +70,6 @@ type Data = {
   history: History[];
 };
 
-// Temporary pickup address.
-// You can change this later using the mobile .env file.
 const SHOP_PICKUP_ADDRESS =
   process.env.EXPO_PUBLIC_SHOP_ADDRESS?.trim() ||
   "Shop No. 12, Hyderabad, Telangana";
@@ -107,17 +106,13 @@ const dateTimeText = (value: string) =>
 const makeKey = () =>
   `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+// Simplified garment workflow.
+// Maggam is included only when selected for that garment.
 const flowFor = (maggam?: boolean) => [
   "ORDER_PLACED",
-  "CUTTING_PENDING",
-  "CUTTING_IN_PROGRESS",
-  "CUTTING_COMPLETED",
-  ...(maggam
-    ? ["MAGGAM_PENDING", "MAGGAM_IN_PROGRESS", "MAGGAM_COMPLETED"]
-    : []),
-  "STITCHING_PENDING",
-  "STITCHING_IN_PROGRESS",
-  "STITCHING_COMPLETED",
+  "CUTTING",
+  ...(maggam ? ["MAGGAM"] : []),
+  "STITCHING",
   "READY_FOR_DELIVERY",
 ];
 
@@ -125,20 +120,21 @@ function ProgressTrack({ item }: { item: Item }) {
   const steps = flowFor(item.maggam);
   const current = steps.indexOf(item.status);
   const completed = item.status === "DELIVERED";
+
   const activeIndex = completed
     ? steps.length - 1
     : Math.max(0, current);
 
   const progress = completed
     ? 1
-    : Math.max(0, activeIndex) / Math.max(1, steps.length - 1);
+    : activeIndex / Math.max(1, steps.length - 1);
 
   return (
     <View style={{ gap: 8 }}>
       <View
         style={{
           height: 7,
-          backgroundColor: "#EFE5D7",
+          backgroundColor: palette.surfaceAlt,
           borderRadius: 8,
           overflow: "hidden",
         }}
@@ -212,6 +208,8 @@ function SectionTitle({
 }
 
 export default function OrderDetail() {
+  useAppearance();
+
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
@@ -254,9 +252,11 @@ export default function OrderDetail() {
     }, [load])
   );
 
+  // Body is optional because the updated delivery endpoint
+  // accepts POST /orders/{id}/delivery without a request body.
   const act = async (
     path: string,
-    body: object,
+    body?: object,
     after?: () => void
   ) => {
     setBusy(true);
@@ -373,7 +373,7 @@ export default function OrderDetail() {
         {error ? (
           <HelperText type="error">{error}</HelperText>
         ) : (
-          <ActivityIndicator color={palette.brown} />
+          <View style={{ width: "100%", paddingTop: 18 }}><ListSkeleton rows={4} /></View>
         )}
 
         <Button onPress={() => router.back()}>Back</Button>
@@ -400,6 +400,25 @@ export default function OrderDetail() {
         setNote("");
       }
     );
+
+  const confirmDelivery = () => {
+    Alert.alert(
+      "Confirm delivery",
+      order.delivery_method === "HOME"
+        ? "Have you handed over the order to the customer or delivery partner?"
+        : "Has the customer collected the order?",
+      [
+        {
+          text: "Not yet",
+          style: "cancel",
+        },
+        {
+          text: "Confirm delivered",
+          onPress: () => act(`/orders/${id}/delivery`),
+        },
+      ]
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -491,7 +510,7 @@ export default function OrderDetail() {
             <Tile
               title="Balance"
               value={money(balance)}
-              color={balance > 0 ? palette.red : "#2F7A4B"}
+              color={balance > 0 ? palette.red : palette.secondary}
             />
           </View>
 
@@ -549,8 +568,8 @@ export default function OrderDetail() {
         />
 
         <Text style={{ color: palette.muted, fontSize: 13 }}>
-          Update each garment separately. After saving a stage, the next
-          available step appears automatically.
+          Update each garment separately. The next available stage
+          appears automatically after saving.
         </Text>
 
         {!closed && (
@@ -643,27 +662,44 @@ export default function OrderDetail() {
               <ProgressTrack item={item} />
 
               <View
-                style={{
-                  backgroundColor: "#F7F0E6",
-                  borderRadius: 12,
-                  padding: 11,
-                }}
-              >
-                <Text style={{ color: palette.muted, fontSize: 11 }}>
-                  CURRENT STEP
-                </Text>
+  style={{
+    backgroundColor: palette.surfaceAlt,
+    borderRadius: 12,
+    padding: 13,
+    gap: 5,
+  }}
+>
+  <Text
+    style={{
+      color: palette.muted,
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 0.8,
+    }}
+  >
+    CURRENT STAGE
+  </Text>
 
-                <Text
-                  style={{
-                    color: palette.text,
-                    fontWeight: "700",
-                    marginTop: 3,
-                  }}
-                >
-                  {isDelivered ? "Delivered" : titleCase(item.status)}
-                </Text>
-              </View>
+  <Text
+    style={{
+      color: palette.text,
+      fontSize: 17,
+      fontWeight: "800",
+    }}
+  >
+    {isDelivered ? "Delivered" : titleCase(item.status)}
+  </Text>
 
+  <Text style={{ color: palette.muted, fontSize: 12 }}>
+    {isDelivered
+      ? "This garment has been handed over."
+      : isReady
+        ? "Stitching is complete. This garment is ready for delivery or pickup."
+        : `The next stage is ${
+            item.next ? titleCase(item.next) : "not available"
+          }.`}
+  </Text>
+</View>
               {!closed && !isReady && idx >= 0 && (
                 <View
                   style={{
@@ -699,13 +735,13 @@ export default function OrderDetail() {
               )}
 
               {isReady && (
-                <Text style={{ color: "#2F7A4B", fontWeight: "700" }}>
+                <Text style={{ color: palette.secondary, fontWeight: "700" }}>
                   Garment is ready for delivery.
                 </Text>
               )}
 
               {isDelivered && (
-                <Text style={{ color: "#2F7A4B", fontWeight: "700" }}>
+                <Text style={{ color: palette.secondary, fontWeight: "700" }}>
                   This garment has been delivered.
                 </Text>
               )}
@@ -713,118 +749,71 @@ export default function OrderDetail() {
           );
         })}
 
-        {/* Delivery booking */}
+        {/* Delivery booking and confirmation */}
         {allReady && !closed && (
           <View
             style={{
-              backgroundColor: "#E6F1E5",
+              backgroundColor: palette.surfaceAlt,
               borderRadius: 16,
               padding: 14,
               gap: 8,
             }}
           >
-            <Text style={{ color: "#285E36", fontWeight: "800" }}>
+            <Text style={{ color: palette.text, fontWeight: "800" }}>
               All garments are ready
             </Text>
 
-            <Text style={{ color: "#426B4B", fontSize: 13 }}>
+            <Text style={{ color: palette.muted, fontSize: 13 }}>
               {order.delivery_method === "HOME"
-                ? "Choose a delivery provider to arrange delivery."
+                ? "Arrange delivery using your preferred provider."
                 : "The customer can now collect this order."}
             </Text>
 
-            {order.delivery_method === "HOME" &&
-              order.status === "READY_FOR_DELIVERY" && (
-                <>
-                  <Text
-                    style={{
-                      color: "#285E36",
-                      fontWeight: "700",
-                      marginTop: 6,
-                    }}
-                  >
-                    Choose a delivery provider
-                  </Text>
+            {order.delivery_method === "HOME" && (
+              <>
+                <Text
+                  style={{
+                    color: palette.text,
+                    fontWeight: "700",
+                    marginTop: 6,
+                  }}
+                >
+                  Choose a delivery provider
+                </Text>
 
-                  <Button
-                    mode="contained"
-                    icon="car"
-                    buttonColor="#111111"
-                    textColor="#FFFFFF"
-                    disabled={busy}
-                    onPress={() => openDeliveryProvider("UBER")}
-                  >
-                    Book with Uber
-                  </Button>
+                <Button
+                  mode="contained"
+                  icon="car"
+                  buttonColor="#111111"
+                  textColor="#FFFFFF"
+                  disabled={busy}
+                  onPress={() => openDeliveryProvider("UBER")}
+                >
+                  Book with Uber
+                </Button>
 
-                  <Button
-                    mode="contained"
-                    icon="motorbike"
-                    buttonColor="#E5A000"
-                    textColor="#FFFFFF"
-                    disabled={busy}
-                    onPress={() => openDeliveryProvider("RAPIDO")}
-                  >
-                    Book with Rapido
-                  </Button>
-
-                  <Button
-                    mode="outlined"
-                    disabled={busy}
-                    textColor={palette.brown}
-                    onPress={() =>
-                      Alert.alert(
-                        "Confirm delivery",
-                        "Have you booked the delivery and handed over the order?",
-                        [
-                          {
-                            text: "Not yet",
-                            style: "cancel",
-                          },
-                          {
-                            text: "Yes, mark out for delivery",
-                            onPress: () =>
-                              act(`/orders/${id}/delivery`, {
-                                status: "OUT_FOR_DELIVERY",
-                              }),
-                          },
-                        ]
-                      )
-                    }
-                  >
-                    Mark out for delivery
-                  </Button>
-                </>
-              )}
+                <Button
+                  mode="contained"
+                  icon="motorbike"
+                  buttonColor="#E5A000"
+                  textColor="#FFFFFF"
+                  disabled={busy}
+                  onPress={() => openDeliveryProvider("RAPIDO")}
+                >
+                  Book with Rapido
+                </Button>
+              </>
+            )}
 
             <Button
               mode="contained"
               disabled={busy}
               buttonColor={palette.brown}
-              onPress={() =>
-                act(`/orders/${id}/delivery`, {
-                  status: "DELIVERED",
-                })
-              }
+              onPress={confirmDelivery}
             >
               Confirm delivered / handed over
             </Button>
           </View>
-        )}
-
-        {order.status === "OUT_FOR_DELIVERY" && (
-          <Button
-            mode="contained"
-            disabled={busy}
-            buttonColor="#2F7A4B"
-            onPress={() =>
-              act(`/orders/${id}/delivery`, {
-                status: "DELIVERED",
-              })
-            }
-          >
-            Confirm delivered
-          </Button>
         )}
 
         {/* Payments */}

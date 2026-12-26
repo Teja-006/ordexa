@@ -18,6 +18,7 @@ type Role = "owner" | "family" | "staff" | "developer";
 type UserResponse = {
   username: string;
   display_name: string;
+  email?: string | null;
   role: Role;
   is_active: boolean;
 };
@@ -26,7 +27,9 @@ type Auth = {
   status: Status;
   username: string;
   displayName: string;
+  email: string;
   role: Role;
+  updateProfile: (data: { display_name: string; email: string | null }) => Promise<void>;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   restore: () => Promise<void>;
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("staff");
 
   const restore = useCallback(async () => {
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!token) {
         setUsername("");
         setDisplayName("");
+        setEmail("");
         setRole("staff");
         setStatus("signedOut");
         return;
@@ -62,6 +67,7 @@ console.log("LOGIN ACTIVE:", me.is_active);
         await SecureStore.deleteItemAsync(KEY);
         setUsername("");
         setDisplayName("");
+        setEmail("");
         setRole("staff");
         setStatus("signedOut");
         return;
@@ -69,6 +75,7 @@ console.log("LOGIN ACTIVE:", me.is_active);
 
       setUsername(me.username);
       setDisplayName(me.display_name);
+      setEmail(me.email || "");
       setRole(me.role);
       setStatus("signedIn");
       console.log("AUTH STATE: SIGNED IN");
@@ -77,6 +84,7 @@ console.log("LOGIN ACTIVE:", me.is_active);
         await SecureStore.deleteItemAsync(KEY);
         setUsername("");
         setDisplayName("");
+        setEmail("");
         setRole("staff");
         setStatus("signedOut");
       } else {
@@ -88,6 +96,14 @@ console.log("LOGIN ACTIVE:", me.is_active);
   useEffect(() => {
     restore();
   }, [restore]);
+
+  const updateProfile = async (data: { display_name: string; email: string | null }) => {
+    const token = await SecureStore.getItemAsync(KEY);
+    if (!token) throw new Error("Please sign in again");
+    const me = await api<UserResponse>("/auth/me", { method: "PATCH", body: data, token });
+    setDisplayName(me.display_name);
+    setEmail(me.email || "");
+  };
 
   const signIn = async (name: string, password: string) => {
     const res = await api<{ access_token: string }>("/auth/login", {
@@ -122,6 +138,7 @@ console.log("LOGIN ACTIVE:", me.is_active);
 
     setUsername("");
     setDisplayName("");
+    setEmail("");
     setRole("staff");
     setStatus("signedOut");
   };
@@ -132,7 +149,9 @@ console.log("LOGIN ACTIVE:", me.is_active);
         status,
         username,
         displayName,
+        email,
         role,
+        updateProfile,
         signIn,
         signOut,
         restore,

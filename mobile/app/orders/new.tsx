@@ -6,11 +6,13 @@ import { Button, HelperText, Searchbar, Text } from "react-native-paper";
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
 import { Card } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 
 type Customer = { id: string; name: string; phone: string; address?: string };
 type SearchResult = { total: number; items: Customer[] };
 
 export default function NewOrder() {
+  useAppearance();
   const request = useRequest();
   const [mode, setMode] = useState<"choose" | "existing">("choose");
   const [query, setQuery] = useState("");

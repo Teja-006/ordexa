@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
 import { Avatar, StatusPill, Tile, rupees } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 
 type Profile = {
   customer: {
@@ -55,6 +56,7 @@ const prettyMethod = (method: string) =>
   method.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 export default function CustomerProfile() {
+  useAppearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const request = useRequest();
   const insets = useSafeAreaInsets();
@@ -244,7 +246,7 @@ export default function CustomerProfile() {
                           <MaterialCommunityIcons
                             name="check"
                             size={19}
-                            color="#39734A"
+                            color={palette.secondary}
                           />
                         </View>
                         <View style={styles.paymentInfo}>
@@ -430,7 +432,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     padding: 4,
     borderRadius: 14,
-    backgroundColor: "#EFE5D7",
+    backgroundColor: palette.surfaceAlt,
     gap: 4,
   },
   tab: {
@@ -501,7 +503,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingTop: 9,
     borderTopWidth: 1,
-    borderTopColor: "#F0E7DB",
+    borderTopColor: palette.border,
   },
   itemSub: {
     color: palette.muted,
@@ -521,7 +523,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "#E5F0E2",
+    backgroundColor: palette.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -530,7 +532,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   paymentAmount: {
-    color: "#39734A",
+    color: palette.secondary,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -547,7 +549,7 @@ const styles = StyleSheet.create({
   },
   detailDivider: {
     borderBottomWidth: 1,
-    borderBottomColor: "#F0E7DB",
+    borderBottomColor: palette.border,
   },
   detailLabel: {
     color: palette.muted,

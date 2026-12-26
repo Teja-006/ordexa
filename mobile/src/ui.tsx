@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ReactNode } from "react";
-import { Pressable, ScrollView, StyleProp, View, ViewStyle } from "react-native";
+import { Animated, Pressable, ScrollView, StyleProp, View, ViewStyle } from "react-native";
+import { useEffect, useRef } from "react";
 import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { palette } from "./theme";
@@ -9,8 +10,8 @@ export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-
 export const label = (status: string) => status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 const TONES: [string, string, string][] = [
-  ["CUTTING", "#F5E8D3", "#8B5A20"], ["ORDER_PLACED", "#F5E8D3", "#8B5A20"], ["MAGGAM", "#EEE5EF", "#76557F"],
-  ["STITCHING", "#E4EBDD", "#496C43"], ["READY", "#DFEBDD", "#3E7046"], ["OUT_FOR", "#E4E9EF", "#45627E"],
+  ["CUTTING", "#F8E8C9", "#98651D"], ["ORDER_PLACED", "#F8E8C9", "#98651D"], ["MAGGAM", "#EAE4F4", "#71608F"],
+  ["STITCHING", "#E9E5F2", "#655A87"], ["READY", "#F8E8C9", "#98651D"], ["OUT_FOR", "#E3E8F2", "#4F5E83"],
   ["DELIVERED", "#EAE6DF", "#62584D"], ["CANCELLED", "#F4E0DA", palette.red],
 ];
 
@@ -71,3 +72,45 @@ export function Fab({ onPress }: { onPress: () => void }) {
 }
 
 export function Chevron() { return <MaterialCommunityIcons name="chevron-right" size={23} color={palette.muted} />; }
+
+export function SkeletonBlock({ width = "100%", height = 14, radius = 9, style }: { width?: number | string; height?: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+  const opacity = useRef(new Animated.Value(0.48)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 0.9, duration: 650, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.48, duration: 650, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: palette.surfaceAlt, opacity }, style]} />;
+}
+
+export function DashboardSkeleton() {
+  return <View style={{ gap: 17 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <SkeletonBlock width={48} height={48} radius={24} />
+      <View style={{ flex: 1, gap: 7 }}><SkeletonBlock width="58%" height={17} /><SkeletonBlock width="42%" height={11} /></View>
+      <SkeletonBlock width={34} height={34} radius={17} />
+    </View>
+    <View style={{ gap: 8 }}><SkeletonBlock width="66%" height={25} /><SkeletonBlock width="80%" height={13} /></View>
+    <SkeletonBlock height={48} radius={15} />
+    <View style={{ flexDirection: "row", gap: 8 }}>{[1,2,3,4].map(x => <View key={x} style={{ flex: 1, gap: 8, backgroundColor: palette.surface, padding: 12, borderRadius: 16 }}><SkeletonBlock width={30} height={30} radius={9} /><SkeletonBlock width="85%" height={10} /></View>)}</View>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{[1,2,3,4].map(x => <View key={x} style={{ width: "48%", flexGrow: 1, padding: 15, gap: 10, borderRadius: 18, backgroundColor: palette.surface }}><SkeletonBlock width="65%" height={11} /><SkeletonBlock width="42%" height={28} /></View>)}</View>
+    <View style={{ backgroundColor: palette.surface, borderRadius: 20, padding: 18, gap: 12 }}><SkeletonBlock width="55%" height={16} /><SkeletonBlock width="38%" height={30} /><SkeletonBlock width="75%" height={12} /></View>
+  </View>;
+}
+
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return <View style={{ gap: 11 }}>
+    {Array.from({ length: rows }).map((_, index) => <View key={index} style={{ backgroundColor: palette.surface, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 14, gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
+        <SkeletonBlock width={48} height={54} radius={12} />
+        <View style={{ flex: 1, gap: 7 }}><SkeletonBlock width="62%" height={14} /><SkeletonBlock width="44%" height={11} /><SkeletonBlock width="30%" height={10} /></View>
+        <SkeletonBlock width={70} height={24} radius={14} />
+      </View>
+      <SkeletonBlock width="100%" height={1} radius={1} />
+      <SkeletonBlock width="75%" height={11} />
+    </View>)}
+  </View>;
+}

@@ -15,6 +15,7 @@ import {
 } from "react-native-paper";
 import { useRequest } from "../src/request";
 import { palette } from "../src/theme";
+import { useAppearance } from "../src/appearance";
 
 type M = { label: string; value: string };
 
@@ -83,6 +84,7 @@ const formatApiDate = (date: Date) => {
 };
 
 export default function NewOrderScan() {
+  useAppearance();
   const { customerId: selectedCustomerId, customerName: selectedCustomerName, customerPhone: selectedCustomerPhone, customerAddress: selectedCustomerAddress } = useLocalSearchParams<{
     customerId?: string; customerName?: string; customerPhone?: string; customerAddress?: string; customerMode?: string;
   }>();

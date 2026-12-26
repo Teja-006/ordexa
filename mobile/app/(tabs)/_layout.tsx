@@ -2,8 +2,10 @@
 import { Tabs } from "expo-router";
 import { WaveTabBar } from "../../src/WaveTabBar";
 import { useAuth } from "../../src/auth";
+import { useAppearance } from "../../src/appearance";
 
 export default function TabsLayout() {
+  useAppearance();
   const { role } = useAuth();
 
   const isOwner = role === "owner";
@@ -11,9 +13,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => (
-        <WaveTabBar {...props} role={role} />
-      )}
+      tabBar={(props) => <WaveTabBar {...props} role={role} />}
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
@@ -55,7 +55,7 @@ export default function TabsLayout() {
 
       <Tabs.Screen
         name="profile"
-        options={{ title: "Profile" }}
+        options={{ title: "Profile", href: null }}
       />
 
       {/* Hidden routes */}
