@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "Ordexa",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "ordexa",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",
       "expo-status-bar",
@@ -20,7 +20,7 @@
       "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F7F3EF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
