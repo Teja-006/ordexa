@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     shop_name: str = "Sri Vrindavan"
     shop_address: str = ""
     shop_phone: str = ""
+    shop_phone_secondary: str = ""
     shop_gstin: str = ""
     cron_secret: SecretStr = SecretStr("")
     min_app_version: str = "1.0.0"

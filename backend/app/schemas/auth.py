@@ -1,3 +1,4 @@
+import re
 from pydantic import BaseModel, Field, field_validator
 
 class LoginRequest(BaseModel):
@@ -18,7 +19,6 @@ class ProfileUpdate(BaseModel):
         if value is None or value.strip() == "":
             return None
         value = value.strip().lower()
-        import re
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
             raise ValueError("Enter a valid email address")
         return value
