@@ -1,12 +1,7 @@
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import {
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAppearance } from "./appearance";
@@ -27,10 +22,7 @@ type Props = {
   };
 };
 
-const TAB_CONFIG: Record<
-  string,
-  { icon: Icon; label: string; path: string }
-> = {
+const TAB_CONFIG: Record<string, { icon: Icon; label: string; path: string }> = {
   index: {
     icon: "home-variant-outline",
     label: "Home",
@@ -75,9 +67,7 @@ export function WaveTabBar({ state, role }: Props) {
     allowedRoutes.includes(route.name)
   );
 
-  const showCreate =
-    role !== "owner" && role !== "developer";
-
+  const showCreate = role !== "owner" && role !== "developer";
   const activeRoute = state.routes[state.index]?.name;
 
   const renderTab = (route: TabRoute) => {
@@ -93,9 +83,7 @@ export function WaveTabBar({ state, role }: Props) {
         accessibilityLabel={config.label}
         accessibilityState={{ selected: active }}
         onPress={() => {
-          if (!active) {
-            router.navigate(config.path as never);
-          }
+          if (!active) router.navigate(config.path as never);
         }}
         style={{
           flex: 1,
@@ -103,25 +91,16 @@ export function WaveTabBar({ state, role }: Props) {
           minWidth: 0,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "transparent",
         }}
       >
-        {/* Fixed circular active indicator */}
         <View
           style={{
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-            aspectRatio: 1,
-            borderRadius: 999,
-            overflow: "hidden",
+            width: 40,
+            height: 40,
+            borderRadius: 20,
             alignItems: "center",
             justifyContent: "center",
-            alignSelf: "center",
-            backgroundColor: active
-              ? palette.gold
-              : "transparent",
+            backgroundColor: active ? palette.gold : "transparent",
           }}
         >
           <MaterialCommunityIcons
@@ -140,7 +119,6 @@ export function WaveTabBar({ state, role }: Props) {
             fontWeight: active ? "800" : "600",
             color: active ? palette.text : palette.muted,
             textAlign: "center",
-            backgroundColor: "transparent",
           }}
         >
           {config.label}
@@ -167,21 +145,16 @@ export function WaveTabBar({ state, role }: Props) {
           height: 68,
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-evenly",
           paddingHorizontal: 8,
           backgroundColor: palette.surface,
           borderWidth: 1,
           borderColor: palette.border,
           borderRadius: 999,
-          overflow: "hidden",
           elevation: 8,
           shadowColor: "#090814",
           shadowOpacity: 0.12,
           shadowRadius: 12,
-          shadowOffset: {
-            width: 0,
-            height: 5,
-          },
+          shadowOffset: { width: 0, height: 5 },
         }}
       >
         {showCreate ? (
@@ -193,21 +166,28 @@ export function WaveTabBar({ state, role }: Props) {
               accessibilityLabel="Create new order"
               onPress={() => router.push("/orders/new")}
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 999,
-                overflow: "hidden",
-                flexShrink: 0,
+                flex: 1,
+                height: 64,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: palette.gold,
               }}
             >
-              <MaterialCommunityIcons
-                name="plus"
-                size={25}
-                color="#17152B"
-              />
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: palette.gold,
+                }}
+              >
+                <MaterialCommunityIcons
+                  name="plus"
+                  size={27}
+                  color="#17152B"
+                />
+              </View>
             </Pressable>
 
             {routes.slice(2).map(renderTab)}
