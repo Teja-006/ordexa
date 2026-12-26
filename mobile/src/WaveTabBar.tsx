@@ -94,14 +94,17 @@ export function WaveTabBar({ state, role }: Props) {
         }}
       >
         <View
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: active ? palette.gold : "transparent",
-          }}
+  style={{
+    width: 40,
+    height: 40,
+    minWidth: 40,
+    minHeight: 40,
+    borderRadius: 999,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: active ? palette.gold : "transparent",
+  }}
         >
           <MaterialCommunityIcons
             name={config.icon}
