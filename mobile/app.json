@@ -16,15 +16,16 @@
       "@react-native-community/datetimepicker"
     ],
     "android": {
-      "package": "com.srivrindavan.manager",
-      "googleServicesFile": "./google-services.json",
-      "predictiveBackGestureEnabled": false,
-      "adaptiveIcon": {
-        "backgroundColor": "#F7F3EF",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+  "package": "com.srivrindavan.manager",
+  "googleServicesFile": "./google-services.json",
+  "predictiveBackGestureEnabled": false,
+  "softwareKeyboardLayoutMode": "resize",
+  "adaptiveIcon": {
+    "backgroundColor": "#F7F3EF",
+    "foregroundImage": "./assets/android-icon-foreground.png",
+    "backgroundImage": "./assets/android-icon-background.png",
+    "monochromeImage": "./assets/android-icon-monochrome.png"
+  }
     },
     "ios": {
       "supportsTablet": true

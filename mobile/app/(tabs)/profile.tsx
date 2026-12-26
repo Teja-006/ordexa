@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Text } from "react-native-paper";
 import { useAuth } from "../../src/auth";
 import { PageTitle, Section, SettingRow } from "../../src/profile-ui";
@@ -8,12 +9,26 @@ import { useAppearance } from "../../src/appearance";
 
 export default function Profile() {
   useAppearance();
+  const insets = useSafeAreaInsets();
   const { displayName, username, role, signOut } = useAuth();
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: palette.background }} contentContainerStyle={{ padding: 19, paddingBottom: 30, gap: 17 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: palette.background }}
+      contentContainerStyle={{
+        paddingHorizontal: 19,
+        paddingTop: insets.top + 8,
+        paddingBottom: 30,
+        gap: 17,
+      }}
+      showsVerticalScrollIndicator={false}
+    >
       <PageTitle title="Profile" />
+
       <View style={{ backgroundColor: palette.surface, borderRadius: 22, padding: 19, borderWidth: 1, borderColor: palette.border, flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 28, color: palette.brown }}>♙</Text></View>
+        <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontSize: 28, color: palette.brown }}>♙</Text>
+        </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontSize: 21, fontWeight: "900", color: palette.text }}>{displayName || "Ordexa User"}</Text>
           <Text style={{ color: palette.muted }}>@{username}</Text>
