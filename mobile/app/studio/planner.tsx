@@ -5,8 +5,10 @@ import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { palette } from "../../src/theme";
 import { Card } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 
 export default function StudioPlanner() {
+  useAppearance();
   const insets = useSafeAreaInsets();
   return <ScrollView style={{ flex: 1, backgroundColor: palette.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 40, gap: 15 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

@@ -5,6 +5,7 @@ import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { palette } from "../../src/theme";
 import { Card } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 function StudioAction({ icon, title, subtitle, onPress }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; title: string; subtitle: string; onPress: () => void }) {
   return <Pressable onPress={onPress} style={({ pressed }) => [{ flex: 1, minHeight: 132, padding: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, justifyContent: "space-between", opacity: pressed ? 0.88 : 1 }]}>
     <View style={{ width: 43, height: 43, borderRadius: 14, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
@@ -18,6 +19,7 @@ function StudioAction({ icon, title, subtitle, onPress }: { icon: keyof typeof M
 }
 
 export default function Studio() {
+  useAppearance();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: palette.background }} showsVerticalScrollIndicator={false}

@@ -1,8 +1,10 @@
 import { Stack } from "expo-router";
 import { palette } from "../../src/theme";
+import { useAppearance } from "../../src/appearance";
 
 /** Nested navigator for the Studio home, post/story creator, and planner. */
 export default function StudioLayout() {
+  useAppearance();
   return (
     <Stack
       screenOptions={{

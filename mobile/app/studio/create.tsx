@@ -8,10 +8,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
 import { Card } from "../../src/ui";
+import { useAppearance } from "../../src/appearance";
 
 type Draft = { id: string; caption: string; hashtags: string[]; status: string; image_urls: string[] };
 
 export default function StudioCreate() {
+  useAppearance();
   const { type = "post" } = useLocalSearchParams<{ type?: string }>();
   const request = useRequest();
   const insets = useSafeAreaInsets();
