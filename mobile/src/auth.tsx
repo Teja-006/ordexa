@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import { api, ApiError } from "./api";
+import { Platform } from "react-native";
+import * as Application from "expo-application";
 
 const KEY = "owner_token";
 
@@ -111,6 +113,9 @@ console.log("LOGIN ACTIVE:", me.is_active);
       body: {
         username: name,
         password,
+        device_name: Platform.OS === "android" ? "Android device" : Platform.OS === "ios" ? "iPhone / iPad" : `${Platform.OS} device`,
+        platform: Platform.OS,
+        app_version: Application.nativeApplicationVersion ?? "",
       },
     });
 

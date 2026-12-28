@@ -1,6 +1,7 @@
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
+import { Link } from "expo-router";
 import { api } from "../src/api";
 import {
   ImageBackground,
@@ -256,6 +257,11 @@ export default function Login() {
               }
             />
 
+            <View style={{ alignItems: "flex-end", marginTop: -2 }}>
+              <Link href="/forgot-password" style={{ color: palette.brown, fontWeight: "800", fontSize: 13 }}>
+                Forgot password?
+              </Link>
+            </View>
 
             {error ? (
               <HelperText
