@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import uuid
 
 import jwt
 from argon2 import PasswordHasher
@@ -22,13 +23,14 @@ def verify_password(hashed: str, password: str) -> bool:
         return False
 
 
-def create_token(user: dict) -> str:
+def create_token(user: dict, session_id: str) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
 
     claims = {
         "sub": str(user["_id"]),
-        "ver": user["token_version"],
+        "ver": user.get("token_version", 0),
+        "jti": session_id,
         "iat": now,
         "exp": now + timedelta(days=settings.jwt_expire_days),
     }
@@ -57,7 +59,7 @@ async def current_user(
             cred.credentials,
             get_settings().jwt_secret.get_secret_value(),
             algorithms=["HS256"],
-            options={"require": ["sub", "ver", "exp"]},
+            options={"require": ["sub", "ver", "exp", "jti"]},
         )
         user_id = ObjectId(claims["sub"])
     except Exception:
@@ -73,14 +75,23 @@ async def current_user(
     ):
         raise denied
 
+    session = await db["user_sessions"].find_one({
+        "session_id": claims["jti"],
+        "user_id": user["_id"],
+        "revoked_at": None,
+        "token_version": claims["ver"],
+    })
+    if not session:
+        raise denied
+
     now = datetime.now(timezone.utc)
-
-    await db["users"].update_one(
-        {"_id": user["_id"]},
-        {"$set": {"last_seen_at": now}},
+    await db["user_sessions"].update_one(
+        {"_id": session["_id"], "revoked_at": None},
+        {"$set": {"last_active_at": now}},
     )
-
+    await db["users"].update_one({"_id": user["_id"]}, {"$set": {"last_seen_at": now}})
     user["last_seen_at"] = now
+    user["_session_id"] = claims["jti"]
     return user
 
 

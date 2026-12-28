@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     instagram_graph_version: str = "v22.0"
     instagram_redirect_uri: str = ""
     studio_media_base_url: str = ""
+    resend_api_key: SecretStr = SecretStr("")
+    email_from: str = "onboarding@resend.dev"
+    app_public_url: str = "https://ordexa-xpkd.onrender.com"
+    password_reset_expire_minutes: int = Field(default=30, ge=5, le=120)
+    email_verify_expire_hours: int = Field(default=24, ge=1, le=72)
 
 @lru_cache
 def get_settings() -> Settings:

@@ -33,6 +33,7 @@ def safe_user(doc: dict, now: datetime) -> dict:
         "online": online,
         "last_seen_at": seen,
         "created_at": doc.get("created_at"),
+        "email_verified": doc.get("email_verified", True),
     }
 
     if role == "family":
@@ -96,6 +97,8 @@ async def create_user(
         "failed_attempts": 0,
         "locked_until": None,
         "created_at": now,
+        "email_verified": False,
+"email_verified_at": None,
     }
 
     if body.role == "family":
@@ -199,6 +202,10 @@ async def update_user(
                 409,
                 "Email address already exists",
             )
+
+        if update_fields["email"] != target.get("email"):
+            update_fields["email_verified"] = False
+            update_fields["email_verified_at"] = None
 
     # Build the permissions object as one update field.
     # This avoids conflicting MongoDB parent/dotted-path updates.

@@ -6,6 +6,7 @@ _client: AsyncMongoClient | None = None
 
 INDEXES = {
     "users": [IndexModel("username", unique=True)],
+    "user_sessions": [IndexModel("session_id", unique=True), IndexModel([("user_id", UP), ("created_at", DOWN)]), IndexModel("expires_at", expireAfterSeconds=0)],
     "audit_logs": [IndexModel([("created_at", DOWN)]), IndexModel([("actor_id", UP), ("created_at", DOWN)])],
     "customers": [IndexModel("phone"), IndexModel("name")],  # phone is NOT unique
     "orders": [IndexModel("order_number", unique=True),
