@@ -389,17 +389,28 @@ export default function Reports() {
       const token = await SecureStore.getItemAsync("owner_token");
       if (!token) throw new Error("Your session has expired. Please sign in again.");
 
-      const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/$/, "");
-      if (!baseUrl) throw new Error("API URL is not configured.");
+      const baseUrl = process.env.EXPO_PUBLIC_API_URL
+  ?.trim()
+  .replace(/\/+$/, "");
 
-      const file = await File.downloadFileAsync(
-        `${baseUrl}${path}&format=pdf`,
-        new File(Paths.cache, `sri-vrindavan-report-${from}-${to}.pdf`),
-        {
-          headers: { Authorization: `Bearer ${token}` },
-          idempotent: true,
-        },
-      );
+if (!baseUrl) {
+  throw new Error("API URL is not configured.");
+}
+
+const apiBase = baseUrl.endsWith("/api/v1")
+  ? baseUrl
+  : `${baseUrl}/api/v1`;
+
+const file = await File.downloadFileAsync(
+  `${apiBase}${path}&format=pdf`,
+  new File(Paths.cache, `sri-vrindavan-report-${from}-${to}.pdf`),
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    idempotent: true,
+  }
+);
 
       if (!(await Sharing.isAvailableAsync())) {
         throw new Error("Sharing is not available on this device.");

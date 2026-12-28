@@ -534,7 +534,8 @@ export default function OrderDetail() {
               sendInvoiceToCustomer(
                 order.customer_phone,
                 order.customer_name,
-                order.order_number
+                order.order_number,
+                id
               ).catch((e) => setError(e.message))
             }
           >
