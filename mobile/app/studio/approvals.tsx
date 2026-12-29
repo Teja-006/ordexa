@@ -35,6 +35,7 @@ export default function StudioApprovals() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const load = useCallback(async () => {
     if (role !== "owner") return;
@@ -44,10 +45,7 @@ export default function StudioApprovals() {
 
     try {
       const result = await request<{ items: Draft[] }>("/studio/drafts");
-
-      setDrafts(
-        result.items.filter((item) => item.status === "DRAFT")
-      );
+      setDrafts(result.items);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -61,24 +59,20 @@ export default function StudioApprovals() {
     }, [load])
   );
 
-  const act = async (
-    id: string,
-    action: "approve" | "reject"
-  ) => {
+  const act = async (id: string, action: "approve" | "reject") => {
     setBusyId(id);
     setError("");
-
+    setSuccess("");
     try {
-      await request(
-        `/studio/drafts/${id}/${action}`,
-        "POST"
-      );
-
-      setDrafts((old) =>
-        old.filter((item) => item.id !== id)
-      );
+      await request(`/studio/drafts/${id}/${action}`, "POST");
+      setDrafts((old) => old.filter((item) => item.id !== id));
+      setSuccess(action === "approve"
+        ? "Draft approved. It is now available in Planner."
+        : "Draft rejected.");
+      await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      await load();
     } finally {
       setBusyId("");
     }
@@ -121,6 +115,103 @@ export default function StudioApprovals() {
     );
   }
 
+  const pendingDrafts = drafts.filter(
+    (item) => item.status === "DRAFT"
+  );
+
+  const renderDraft = (draft: Draft) => (
+    <Card key={draft.id} style={{ gap: 11 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            color: palette.text,
+            fontWeight: "900",
+            fontSize: 16,
+          }}
+        >
+          {draft.product_name || "Instagram draft"}
+        </Text>
+
+        <Text
+          style={{
+            color: palette.warning,
+            fontSize: 11,
+            fontWeight: "800",
+          }}
+        >
+          PENDING
+        </Text>
+      </View>
+
+      {draft.details ? (
+        <Text style={{ color: palette.muted, fontSize: 12 }}>
+          {draft.details}
+        </Text>
+      ) : null}
+
+      {draft.image_urls?.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {draft.image_urls.map((url, index) => (
+            <Image
+              key={`${url}-${index}`}
+              source={{ uri: url }}
+              style={{
+                width: 190,
+                height: 210,
+                borderRadius: 14,
+                marginRight: 8,
+              }}
+              resizeMode="cover"
+            />
+          ))}
+        </ScrollView>
+      ) : (
+        <View
+          style={{
+            height: 110,
+            borderRadius: 14,
+            backgroundColor: palette.surfaceAlt,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <MaterialCommunityIcons
+            name="image-off-outline"
+            size={30}
+            color={palette.muted}
+          />
+
+          <Text style={{ color: palette.muted, fontSize: 12 }}>
+            No public image attached
+          </Text>
+        </View>
+      )}
+
+      <Text style={{ color: palette.text, lineHeight: 21 }}>
+        {draft.caption}
+      </Text>
+
+      <Text style={{ color: palette.secondary, fontSize: 12 }}>
+        {draft.hashtags.map((tag) => `#${tag}`).join(" ")}
+      </Text>
+
+      <View style={{ flexDirection: "row", gap: 9 }}>
+        <Button mode="outlined" textColor={palette.brown} style={{ flex: 1 }}
+          loading={busyId === draft.id} disabled={!!busyId || loading}
+          onPress={() => act(draft.id, "reject")}>Reject</Button>
+        <Button mode="contained" buttonColor={palette.brown} style={{ flex: 1 }}
+          loading={busyId === draft.id} disabled={!!busyId || loading}
+          onPress={() => act(draft.id, "approve")}>Approve</Button>
+      </View>
+    </Card>
+  );
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: palette.background }}
@@ -159,7 +250,7 @@ export default function StudioApprovals() {
           </Text>
 
           <Text style={{ color: palette.muted, fontSize: 12 }}>
-            Review content before it goes live.
+            Review drafts before they enter the Planner.
           </Text>
         </View>
 
@@ -178,7 +269,7 @@ export default function StudioApprovals() {
         }}
       >
         <Text style={{ color: palette.text, fontWeight: "800" }}>
-          {drafts.length} pending {drafts.length === 1 ? "draft" : "drafts"}
+          {pendingDrafts.length} pending drafts
         </Text>
 
         <Button
@@ -197,169 +288,35 @@ export default function StudioApprovals() {
         <HelperText type="error">{error}</HelperText>
       ) : null}
 
-      {!loading && drafts.length === 0 && !error ? (
-        <Card
-          style={{
-            alignItems: "center",
-            padding: 25,
-            gap: 9,
-          }}
-        >
+      {success ? (
+        <HelperText type="info">{success}</HelperText>
+      ) : null}
+
+      <Text
+        style={{
+          color: palette.text,
+          fontWeight: "900",
+          fontSize: 17,
+        }}
+      >
+        Pending Review
+      </Text>
+
+      {!loading && pendingDrafts.length === 0 ? (
+        <Card style={{ alignItems: "center", padding: 25, gap: 9 }}>
           <MaterialCommunityIcons
             name="check-circle-outline"
-            size={42}
+            size={38}
             color={palette.brown}
           />
-
-          <Text
-            style={{
-              color: palette.text,
-              fontWeight: "900",
-              fontSize: 16,
-            }}
-          >
+          <Text style={{ color: palette.text, fontWeight: "900" }}>
             No pending approvals
-          </Text>
-
-          <Text
-            style={{
-              color: palette.muted,
-              textAlign: "center",
-            }}
-          >
-            New drafts awaiting your review will appear here.
           </Text>
         </Card>
       ) : null}
 
-      {drafts.map((draft) => (
-        <Card
-          key={draft.id}
-          style={{ gap: 11 }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-            }}
-          >
-            <Text
-              style={{
-                flex: 1,
-                color: palette.text,
-                fontWeight: "900",
-                fontSize: 16,
-              }}
-            >
-              {draft.product_name || "Instagram draft"}
-            </Text>
+      {pendingDrafts.map((draft) => renderDraft(draft))}
 
-            <Text
-              style={{
-                color: palette.warning,
-                fontSize: 11,
-                fontWeight: "800",
-              }}
-            >
-              PENDING
-            </Text>
-          </View>
-
-          {draft.details ? (
-            <Text style={{ color: palette.muted, fontSize: 12 }}>
-              {draft.details}
-            </Text>
-          ) : null}
-
-          {draft.image_urls?.length ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-            >
-              {draft.image_urls.map((url, index) => (
-                <Image
-                  key={`${url}-${index}`}
-                  source={{ uri: url }}
-                  style={{
-                    width: 190,
-                    height: 210,
-                    borderRadius: 14,
-                    marginRight: 8,
-                  }}
-                  resizeMode="cover"
-                />
-              ))}
-            </ScrollView>
-          ) : (
-            <View
-              style={{
-                height: 110,
-                borderRadius: 14,
-                backgroundColor: palette.surfaceAlt,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <MaterialCommunityIcons
-                name="image-off-outline"
-                size={30}
-                color={palette.muted}
-              />
-
-              <Text style={{ color: palette.muted, fontSize: 12 }}>
-                No public image attached
-              </Text>
-            </View>
-          )}
-
-          <Text
-            style={{
-              color: palette.text,
-              lineHeight: 21,
-            }}
-          >
-            {draft.caption}
-          </Text>
-
-          <Text
-            style={{
-              color: palette.secondary,
-              fontSize: 12,
-            }}
-          >
-            {draft.hashtags.map((tag) => `#${tag}`).join(" ")}
-          </Text>
-
-          <View
-            style={{
-              flexDirection: "row",
-              gap: 9,
-            }}
-          >
-            <Button
-              mode="outlined"
-              textColor={palette.brown}
-              style={{ flex: 1 }}
-              loading={busyId === draft.id}
-              disabled={!!busyId || loading}
-              onPress={() => act(draft.id, "reject")}
-            >
-              Reject
-            </Button>
-
-            <Button
-              mode="contained"
-              buttonColor={palette.brown}
-              style={{ flex: 1 }}
-              loading={busyId === draft.id}
-              disabled={!!busyId || loading}
-              onPress={() => act(draft.id, "approve")}
-            >
-              Approve
-            </Button>
-          </View>
-        </Card>
-      ))}
     </ScrollView>
   );
 }

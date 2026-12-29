@@ -3,6 +3,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
+import * as SecureStore from "expo-secure-store";
+import { File } from "expo-file-system";
 import { Image, ScrollView, View, Pressable } from "react-native";
 import { Button, HelperText, Text, TextInput } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,7 +20,11 @@ type Draft = {
   hashtags: string[];
   status: string;
   image_urls: string[];
+  image_public_ids?: string[];
 };
+
+type UploadedImage = { uri: string; secure_url: string; public_id: string };
+type UploadSignature = { cloud_name: string; api_key: string; timestamp: number; folder: string; signature: string };
 
 export default function StudioCreate() {
   useAppearance();
@@ -29,9 +35,10 @@ export default function StudioCreate() {
   const insets = useSafeAreaInsets();
 
   const [images, setImages] = useState<string[]>([]);
+  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const [uploadProgress, setUploadProgress] = useState("");
   const [productName, setProductName] = useState("");
   const [details, setDetails] = useState("");
-  const [publicImageUrl, setPublicImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [hashtags, setHashtags] = useState(
     "#SriVrindavan #EthnicWear #WeddingWear"
@@ -41,6 +48,50 @@ export default function StudioCreate() {
   const [status, setStatus] = useState("NOT_SAVED");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const uploadSelectedImages = async (): Promise<UploadedImage[]> => {
+    const pending = images.filter((uri) => !uploadedImages.some((item) => item.uri === uri));
+    if (pending.length === 0) return uploadedImages;
+
+    const token = await SecureStore.getItemAsync("owner_token");
+    if (!token) throw new Error("Your session has expired. Please sign in again.");
+
+    const signature = await request<UploadSignature>("/studio/upload-signature", "POST", {});
+    const newlyUploaded: UploadedImage[] = [];
+
+    for (let index = 0; index < pending.length; index += 1) {
+      const uri = pending[index];
+      setUploadProgress(`Uploading image ${index + 1} of ${pending.length}…`);
+      const filename = uri.split("/").pop()?.split("?")[0] || `studio-${Date.now()}.jpg`;
+      const extension = filename.split(".").pop()?.toLowerCase();
+      const mimeType = extension === "png" ? "image/png" : extension === "webp" ? "image/webp" : "image/jpeg";
+      const form = new FormData();
+      const imageFile = new File(uri);
+      if (!imageFile.exists) {
+        throw new Error("Selected image file does not exist.");
+      }
+      form.append("file", imageFile, filename);
+      form.append("api_key", signature.api_key);
+      form.append("timestamp", String(signature.timestamp));
+      form.append("folder", signature.folder);
+      form.append("signature", signature.signature);
+
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloud_name}/image/upload`, {
+        method: "POST",
+        body: form,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.secure_url || !result.public_id) {
+        throw new Error(result?.error?.message || "Cloudinary could not upload an image.");
+      }
+      newlyUploaded.push({ uri, secure_url: result.secure_url, public_id: result.public_id });
+    }
+
+    const combined = [...uploadedImages, ...newlyUploaded];
+    setUploadedImages(combined);
+    setUploadProgress("");
+    return combined;
+  };
 
   const choose = async () => {
     setError("");
@@ -64,7 +115,7 @@ export default function StudioCreate() {
 
     if (!result.canceled) {
       setImages((old) =>
-        [...old, ...result.assets.map((asset) => asset.uri)].slice(0, 10)
+        [...old, ...result.assets.map((asset) => asset.uri).filter((uri) => !old.includes(uri))].slice(0, 10)
       );
     }
   };
@@ -82,15 +133,21 @@ export default function StudioCreate() {
     .filter(Boolean)
     .slice(0, 30);
 
-  const remoteImages = publicImageUrl.trim()
-    ? [publicImageUrl.trim()]
-    : [];
+  const remoteImages = uploadedImages
+    .filter((item) => images.includes(item.uri))
+    .map((item) => item.secure_url);
+  const remotePublicIds = uploadedImages
+    .filter((item) => images.includes(item.uri))
+    .map((item) => item.public_id);
 
   const generate = async () => {
     setBusy(true);
     setError("");
 
     try {
+      const uploaded = await uploadSelectedImages();
+      const urls = uploaded.filter((item) => images.includes(item.uri)).map((item) => item.secure_url);
+      const publicIds = uploaded.filter((item) => images.includes(item.uri)).map((item) => item.public_id);
       const draft = await request<Draft>(
         "/studio/generate",
         "POST",
@@ -99,7 +156,8 @@ export default function StudioCreate() {
           details,
           tone: "elegant",
           language: "English",
-          image_urls: remoteImages,
+          image_urls: urls,
+          image_public_ids: publicIds,
         }
       );
 
@@ -110,6 +168,7 @@ export default function StudioCreate() {
       );
       setStatus(draft.status);
     } catch (e) {
+      setUploadProgress("");
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -130,6 +189,7 @@ export default function StudioCreate() {
           caption: caption.trim(),
           hashtags: tags,
           image_urls: remoteImages,
+          image_public_ids: remotePublicIds,
           post_type: images.length > 1 ? "CAROUSEL" : "IMAGE",
         }
       );
@@ -318,24 +378,15 @@ export default function StudioCreate() {
           </Pressable>
         </View>
 
-        <Text
-          style={{
-            color: palette.muted,
-            fontSize: 12,
-          }}
-        >
-          Local photos are used for preview. To publish through Instagram,
-          add a publicly accessible HTTPS image URL below.
+        <Text style={{ color: palette.muted, fontSize: 12 }}>
+          Selected photos are uploaded securely to Cloudinary when you generate the draft. Public image links are saved automatically.
         </Text>
-
-        <TextInput
-          mode="outlined"
-          label="Public image URL (required for publishing)"
-          value={publicImageUrl}
-          onChangeText={setPublicImageUrl}
-          autoCapitalize="none"
-          keyboardType="url"
-        />
+        {uploadProgress ? <HelperText type="info">{uploadProgress}</HelperText> : null}
+        {images.length > 0 ? (
+          <Text style={{ color: palette.muted, fontSize: 12 }}>
+            {remoteImages.length} of {images.length} images uploaded
+          </Text>
+        ) : null}
       </Card>
 
       <Card style={{ gap: 10 }}>
@@ -372,7 +423,7 @@ export default function StudioCreate() {
           disabled={busy || productName.trim().length < 2}
           onPress={generate}
         >
-          Generate caption with AI
+          Upload photos & generate caption
         </Button>
 
         <TextInput
