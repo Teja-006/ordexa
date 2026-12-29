@@ -9,7 +9,7 @@ import { palette } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { useAppearance } from "../../src/appearance";
 
-type Draft = {id:string; product_name:string; caption:string; hashtags:string[]; image_urls:string[]; published_at?:string};
+type Draft = {id:string; status?:string; product_name:string; caption:string; hashtags:string[]; image_urls:string[]; published_at?:string};
 
 export default function StudioHistory() {
   useAppearance();
