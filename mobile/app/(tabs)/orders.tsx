@@ -6,7 +6,7 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, Pressable, View, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Button,
@@ -28,6 +28,7 @@ type Order = {
   status: string;
   expected_delivery_date: string;
   garments: number;
+  reference_image_url?: string;
 };
 
 type Data = {
@@ -122,7 +123,7 @@ export default function Orders() {
     <View
       style={{
         flex: 1,
-        backgroundColor: palette.background,
+        backgroundColor: "#F8F7FC",
         paddingTop: insets.top + 12,
       }}
     >
@@ -172,7 +173,7 @@ export default function Orders() {
               width: 46,
               height: 46,
               borderRadius: 15,
-              backgroundColor: palette.gold,
+              backgroundColor: "#6036B0",
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -180,7 +181,7 @@ export default function Orders() {
             <MaterialCommunityIcons
               name="plus"
               size={26}
-              color="#17152B"
+              color="#FFFFFF"
             />
           </Pressable>
         </View>
@@ -355,10 +356,10 @@ export default function Orders() {
                 })
               }
               style={{
-                backgroundColor: palette.surface,
+                backgroundColor: "#FFFFFF",
                 borderRadius: 18,
                 borderWidth: 1,
-                borderColor: palette.border,
+                borderColor: "#EEEAF4",
                 padding: 14,
                 gap: 11,
               }}
@@ -370,24 +371,8 @@ export default function Orders() {
                   gap: 11,
                 }}
               >
-                <View
-                  style={{
-                    width: 48,
-                    height: 58,
-                    borderRadius: 12,
-                    backgroundColor: palette.surfaceAlt,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <MaterialCommunityIcons
-                    name="hanger"
-                    size={27}
-                    color={palette.brown}
-                  />
-                </View>
-
-                <View style={{ flex: 1, gap: 4 }}>
+                {item.reference_image_url ? <Image source={{ uri: item.reference_image_url }} style={{ width: 58, height: 68, borderRadius: 10, backgroundColor: palette.surfaceAlt }} /> : <View style={{ width: 58, height: 68, borderRadius: 10, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}><MaterialCommunityIcons name="hanger" size={24} color={palette.muted} /></View>}
+              <View style={{ flex: 1, gap: 4 }}>
                   <Text
                     style={{
                       fontWeight: "800",

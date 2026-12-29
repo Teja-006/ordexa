@@ -1,9 +1,12 @@
 
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
 import {
   Alert,
   Linking,
+  Image,
+  Modal,
   Pressable,
   ScrollView,
   View,
@@ -25,6 +28,7 @@ import { useRequest } from "../../src/request";
 import { palette } from "../../src/theme";
 import { Avatar, StatusPill, Tile, ListSkeleton } from "../../src/ui";
 import { useAppearance } from "../../src/appearance";
+import { useAuth } from "../../src/auth";
 
 type Item = {
   id: string;
@@ -64,6 +68,13 @@ type Data = {
     total_paise: number;
     paid_paise: number;
     notes?: string;
+    reference_image_url?: string;
+    fabric_image_urls?: string[];
+    measurements?: Record<string, string>;
+    workflow_stages?: string[];
+    workflow_stage_index?: number;
+    cancellation_reason?: string;
+    cancellation_note?: string;
   };
   items: Item[];
   payments: Payment[];
@@ -209,6 +220,7 @@ function SectionTitle({
 
 export default function OrderDetail() {
   useAppearance();
+  const { role } = useAuth();
 
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
@@ -226,6 +238,12 @@ export default function OrderDetail() {
   const [method, setMethod] = useState("CASH");
   const [paymentKey, setPaymentKey] = useState(makeKey);
   const [showHistory, setShowHistory] = useState(false);
+  const [cancelVisible, setCancelVisible] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelNote, setCancelNote] = useState("");
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [reasonPickerVisible, setReasonPickerVisible] = useState(false);
+  const CANCEL_REASONS = ["Customer changed their mind", "Incorrect order details", "Duplicate order", "Unable to complete the order", "Customer unavailable", "Other"];
 
   const load = useCallback(async () => {
     if (!id || id === "undefined") {
@@ -257,13 +275,14 @@ export default function OrderDetail() {
   const act = async (
     path: string,
     body?: object,
-    after?: () => void
+    after?: () => void,
+    method: "POST" | "DELETE" = "POST"
   ) => {
     setBusy(true);
     setError("");
 
     try {
-      await request(path, "POST", body);
+      await request(path, method, body);
       after?.();
       await load();
     } catch (e) {
@@ -401,6 +420,20 @@ export default function OrderDetail() {
       }
     );
 
+  const cancelOrder = async () => {
+    if (cancelReason.trim().length < 3) {
+      setError("Please enter a cancellation reason (at least 3 characters).");
+      return;
+    }
+    setCancelVisible(false);
+    await act(`/orders/${id}/cancel`, { reason: cancelReason.trim(), note: cancelNote.trim() });
+    setCancelReason("");
+    setCancelNote("");
+  };
+
+  const deleteOrder = () => setDeleteVisible(true);
+  const confirmDelete = async () => { setDeleteVisible(false); await act(`/orders/${id}`, undefined, () => router.replace("/(tabs)/orders"), "DELETE"); };
+
   const confirmDelivery = () => {
     Alert.alert(
       "Confirm delivery",
@@ -421,11 +454,11 @@ export default function OrderDetail() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.background }}>
+    <View style={{ flex: 1, backgroundColor: "#F8F7FC" }}>
       <ScrollView
         contentContainerStyle={{
-          padding: 16,
-          paddingTop: insets.top + 12,
+          padding: 14,
+          paddingTop: insets.top + 10,
           paddingBottom: 28 + insets.bottom,
           gap: 14,
         }}
@@ -444,22 +477,13 @@ export default function OrderDetail() {
             hitSlop={12}
             style={{ padding: 4 }}
           >
-            <Text style={{ color: palette.brown, fontSize: 28 }}>
-              ‹
-            </Text>
+            <MaterialCommunityIcons name="arrow-left" size={24} color="#211B2C" />
           </Pressable>
 
+          {order.reference_image_url ? <Image source={{ uri: order.reference_image_url }} style={{ width: 54, height: 62, borderRadius: 10, backgroundColor: "#EEE8FF" }} /> : null}
           <View style={{ flex: 1 }}>
-            <Text
-              variant="headlineSmall"
-              style={{ color: palette.brown, fontWeight: "800" }}
-            >
-              Order Tracking
-            </Text>
-
-            <Text style={{ color: palette.muted, fontSize: 12 }}>
-              {order.order_number}
-            </Text>
+            <Text variant="titleLarge" style={{ color: "#171421", fontWeight: "900" }}>{order.order_number}</Text>
+            <Text style={{ color: "#777184", fontSize: 11 }}>Order details</Text>
           </View>
 
           <StatusPill status={order.status} />
@@ -468,10 +492,10 @@ export default function OrderDetail() {
         {/* Customer and order information */}
         <View
           style={{
-            backgroundColor: palette.surface,
-            borderColor: palette.border,
+            backgroundColor: "#FFFFFF",
+            borderColor: "#EEEAF4",
             borderWidth: 1,
-            borderRadius: 22,
+            borderRadius: 18,
             padding: 16,
             gap: 14,
           }}
@@ -499,19 +523,11 @@ export default function OrderDetail() {
             </View>
           </View>
 
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Tile
-              title="Delivery"
-              value={dateText(order.expected_delivery_date)}
-            />
-
-            <Tile title="Total" value={money(order.total_paise)} />
-
-            <Tile
-              title="Balance"
-              value={money(balance)}
-              color={balance > 0 ? palette.red : palette.secondary}
-            />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <View style={{ width: "48%" }}><Tile title="Delivery Date" value={dateText(order.expected_delivery_date)} /></View>
+            <View style={{ width: "48%" }}><Tile title="Total" value={money(order.total_paise)} /></View>
+            <View style={{ width: "48%" }}><Tile title="Advance" value={money(order.paid_paise)} color="#16834A" /></View>
+            <View style={{ width: "48%" }}><Tile title="Balance" value={money(balance)} color={balance > 0 ? "#D32F36" : "#16834A"} /></View>
           </View>
 
           <Text style={{ color: palette.muted, fontSize: 13 }}>
@@ -521,6 +537,38 @@ export default function OrderDetail() {
             {order.address ? ` · ${order.address}` : ""}
           </Text>
         </View>
+
+        {(order.reference_image_url || (order.fabric_image_urls?.length ?? 0) > 0) && (
+          <View style={{ backgroundColor: "#FFFFFF", borderColor: "#EEEAF4", borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
+            <SectionTitle title="Reference & fabric images" trailing={`${(order.fabric_image_urls?.length ?? 0) + (order.reference_image_url ? 1 : 0)} images`} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {order.reference_image_url ? <View><Image source={{ uri: order.reference_image_url }} style={{ width: 92, height: 112, borderRadius: 10 }} /><Text style={{ color: palette.muted, fontSize: 11 }}>Reference</Text></View> : null}
+              {(order.fabric_image_urls ?? []).map((uri, index) => <View key={`${uri}-${index}`}><Image source={{ uri }} style={{ width: 92, height: 112, borderRadius: 10 }} /><Text style={{ color: palette.muted, fontSize: 11 }}>Fabric {index + 1}</Text></View>)}
+            </View>
+          </View>
+        )}
+
+        {Object.keys(order.measurements ?? {}).length > 0 && (
+          <View style={{ backgroundColor: "#FFFFFF", borderColor: "#EEEAF4", borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
+            <SectionTitle title="Measurements" />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {Object.entries(order.measurements ?? {}).map(([label, value]) => <View key={label} style={{ width: "31%", backgroundColor: palette.surfaceAlt, padding: 10, borderRadius: 10 }}><Text style={{ color: palette.muted, fontSize: 11 }}>{label}</Text><Text style={{ color: palette.text, fontWeight: "800" }}>{value} in</Text></View>)}
+            </View>
+          </View>
+        )}
+
+        {/* Order-level workflow */}
+        {!!order.workflow_stages?.length && (
+          <View style={{ backgroundColor: "#FFFFFF", borderColor: "#EEEAF4", borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
+            <SectionTitle title="Order stages" />
+            {order.workflow_stages.map((name, index) => {
+              const active = index === (order.workflow_stage_index ?? 0);
+              const done = index < (order.workflow_stage_index ?? 0);
+              return <View key={`${name}-${index}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5 }}><MaterialCommunityIcons name={done ? "check-circle" : active ? "record-circle" : "circle-outline"} size={19} color={done || active ? palette.brown : palette.muted} /><Text style={{ flex: 1, color: active ? palette.brown : palette.text, fontWeight: active ? "800" : "500" }}>{name}</Text>{active ? <Text style={{ color: palette.brown, fontSize: 11, fontWeight: "800" }}>CURRENT</Text> : null}</View>;
+            })}
+            {!closed && <View style={{ flexDirection: "row", gap: 8 }}><Button mode="outlined" disabled={busy || (order.workflow_stage_index ?? 0) <= 0} onPress={() => act(`/orders/${id}/workflow-stage`, { stage_index: (order.workflow_stage_index ?? 0) - 1 })} style={{ flex: 1 }}>Move back</Button><Button mode="contained" disabled={busy || (order.workflow_stage_index ?? 0) >= (order.workflow_stages.length - 1)} onPress={() => act(`/orders/${id}/workflow-stage`, { stage_index: (order.workflow_stage_index ?? 0) + 1 })} buttonColor="#6036B0" style={{ flex: 1 }}>Move forward</Button></View>}
+          </View>
+        )}
 
         {/* Invoice sharing */}
         <View style={{ gap: 10 }}>
@@ -727,7 +775,7 @@ export default function OrderDetail() {
                       compact
                       disabled={busy}
                       onPress={() => stage(item, item.next!)}
-                      buttonColor={palette.brown}
+                      buttonColor="#6036B0"
                     >
                       Move to {titleCase(item.next)}
                     </Button>
@@ -980,28 +1028,32 @@ export default function OrderDetail() {
             </View>
           ))}
 
-        {/* Cancel order */}
-        {!closed && (
-          <Button
-            mode="outlined"
-            textColor={palette.red}
-            disabled={busy}
-            onPress={() => {
-              if (note.trim().length < 3) {
-                setError(
-                  "Enter a cancellation reason in Work note before cancelling."
-                );
-                return;
-              }
-
-              act(`/orders/${id}/cancel`, {
-                reason: note.trim(),
-              });
-            }}
-          >
-            Cancel order
-          </Button>
-        )}
+        {/* Cancel and delete actions */}
+        {!closed && <Button mode="outlined" textColor={palette.red} disabled={busy} onPress={() => setCancelVisible(true)}>Cancel order</Button>}
+        {role === "owner" ? <Button mode="text" textColor={palette.red} disabled={busy} onPress={deleteOrder}>Delete order</Button> : null}
+        {order.status === "CANCELLED" && order.cancellation_reason ? <View style={{ backgroundColor: palette.surfaceAlt, padding: 12, borderRadius: 12, gap: 4 }}><Text style={{ fontWeight: "800", color: palette.text }}>Cancellation reason</Text><Text style={{ color: palette.text }}>{order.cancellation_reason}</Text>{order.cancellation_note ? <Text style={{ color: palette.muted }}>{order.cancellation_note}</Text> : null}</View> : null}
+        <Modal visible={cancelVisible} transparent animationType="fade" onRequestClose={() => setCancelVisible(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: 20 }}>
+            <View style={{ backgroundColor: palette.surface, borderRadius: 22, padding: 18, gap: 12 }}>
+              <Text variant="titleLarge" style={{ color: palette.text, fontWeight: "900" }}>Cancel order</Text>
+              <Text style={{ color: palette.muted }}>Please provide a reason. The order will remain in your records.</Text>
+              <Pressable onPress={() => setReasonPickerVisible(v => !v)} style={{ borderWidth: 1, borderColor: "#D8D1E5", borderRadius: 10, padding: 13, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}><View><Text style={{ color: "#777184", fontSize: 11 }}>Reason *</Text><Text style={{ color: cancelReason ? "#201D2B" : "#777184", marginTop: 3 }}>{cancelReason || "Select a reason"}</Text></View><MaterialCommunityIcons name={reasonPickerVisible ? "chevron-up" : "chevron-down"} size={20} color="#51486B" /></Pressable>
+              {reasonPickerVisible ? <View style={{ borderWidth: 1, borderColor: "#EEEAF4", borderRadius: 10, overflow: "hidden" }}>{CANCEL_REASONS.map(reason => <Pressable key={reason} onPress={() => { setCancelReason(reason); setReasonPickerVisible(false); }} style={{ padding: 11, borderBottomWidth: 1, borderBottomColor: "#F0EDF5" }}><Text style={{ color: "#201D2B" }}>{reason}</Text></Pressable>)}</View> : null}
+              <TextInput mode="outlined" label="Additional note (optional)" value={cancelNote} onChangeText={setCancelNote} multiline />
+              <View style={{ flexDirection: "row", gap: 8 }}><Button mode="outlined" onPress={() => setCancelVisible(false)} style={{ flex: 1 }}>Keep order</Button><Button mode="contained" buttonColor={palette.red} onPress={cancelOrder} disabled={busy || !cancelReason.trim()} style={{ flex: 1 }}>Cancel order</Button></View>
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={deleteVisible} transparent animationType="fade" onRequestClose={() => setDeleteVisible(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(15,12,25,0.58)", justifyContent: "center", padding: 18 }}>
+            <View style={{ backgroundColor: "#FFFFFF", borderRadius: 22, padding: 20, gap: 13 }}>
+              <View style={{ alignSelf: "center", width: 54, height: 54, borderRadius: 27, backgroundColor: "#FCE8E8", alignItems: "center", justifyContent: "center" }}><MaterialCommunityIcons name="trash-can-outline" size={27} color="#D32F36" /></View>
+              <Text style={{ color: "#171421", fontSize: 20, fontWeight: "900", textAlign: "center" }}>Delete Order</Text>
+              <Text style={{ color: "#514B5D", textAlign: "center", lineHeight: 21 }}>This will permanently delete {order.order_number} and all its details. This action cannot be undone.</Text>
+              <View style={{ flexDirection: "row", gap: 9, marginTop: 5 }}><Button mode="outlined" textColor="#6036B0" style={{ flex: 1, borderColor: "#6036B0" }} onPress={() => setDeleteVisible(false)}>Cancel</Button><Button mode="contained" buttonColor="#D32F36" style={{ flex: 1 }} onPress={confirmDelete} loading={busy}>Delete</Button></View>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </View>
   );
