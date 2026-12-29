@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { api, ApiError } from "./api";
 import { useAuth } from "./auth";
 
-type Method = "GET" | "POST" | "PUT" | "PATCH";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 async function send<T>(path: string, method: Method = "GET", body?: unknown) {
   const token = await SecureStore.getItemAsync("owner_token");
