@@ -433,7 +433,7 @@ const file = await File.downloadFileAsync(
   );
 
   return (
-    <Page title="Reports">
+    <Page title="">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 20, paddingBottom: 28 }}

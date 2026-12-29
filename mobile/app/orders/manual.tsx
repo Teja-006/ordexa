@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Image, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import { Image as ExpoImage } from "expo-image";
 import { Button, HelperText, Text, TextInput } from "react-native-paper";
 import { useRequest } from "../../src/request";
 import { uploadOrderImages } from "../../src/order-media";
@@ -33,8 +34,44 @@ function Section({ icon, title, right, children }: { icon: string; title: string
   </View>;
 }
 
-type ScanPrefill = { bill_number?: string; customer_name?: string; phone?: string; address?: string; advance?: number | null; payment_mode?: string; items?: { quantity?: number | null; description?: string; rate?: number | null; amount?: number | null; measurements?: {label:string;value:string}[]; instructions?: string }[] };
-function readScanData(raw?: string): ScanPrefill | null { try { return raw ? JSON.parse(raw) as ScanPrefill : null; } catch { return null; } }
+type ScanPrefill = {
+  bill_number?: string;
+  customer_name?: string;
+  phone?: string;
+  address?: string;
+  advance?: number | null;
+  payment_mode?: string;
+
+  items?: {
+    garment_type?: string;
+    quantity?: number | null;
+    description?: string;
+    rate?: number | null;
+    amount?: number | null;
+    measurements?: {
+      label: string;
+      value: string;
+    }[];
+    instructions?: string;
+  }[];
+
+  unassigned_measurements?: {
+    label: string;
+    value: string;
+  }[];
+
+  uncertain_fields?: string[];
+  conflicts?: string[];
+};
+
+function readScanData(raw?: string | string[]): ScanPrefill | null {
+  try {
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return value ? (JSON.parse(value) as ScanPrefill) : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function ManualOrder() {
   const { customerId, customerName: initialCustomerName, customerPhone: initialCustomerPhone, customerAddress: initialCustomerAddress, scanData } = useLocalSearchParams<{ customerId?: string; customerName?: string; customerPhone?: string; customerAddress?: string; scanData?: string }>();
@@ -45,10 +82,29 @@ export default function ManualOrder() {
   const [customerPhone, setCustomerPhone] = useState(initialCustomerPhone ?? scanned?.phone ?? "");
   const [address, setAddress] = useState(initialCustomerAddress ?? scanned?.address ?? "");
   const [billNumber, setBillNumber] = useState(scanned?.bill_number ?? "");
-  const [garments, setGarments] = useState<Garment[]>(scanned?.items?.length ? scanned.items.map(item => ({
-    name: item.description ?? "", quantity: String(item.quantity ?? 1), rate: item.rate == null ? "" : String(item.rate), amount: item.amount == null ? "" : String(item.amount),
-    measurements: Object.fromEntries((item.measurements ?? []).map(m => [m.label, m.value])), instructions: item.instructions ?? "", maggam: false,
-  })) : [newGarment()]);
+const [garments, setGarments] = useState<Garment[]>(
+  scanned?.items?.length
+    ? scanned.items.map(item => ({
+        name: item.garment_type || item.description || "",
+        quantity: String(item.quantity ?? 1),
+        rate: item.rate == null ? "" : String(item.rate),
+        amount: item.amount == null ? "" : String(item.amount),
+
+        measurements: Object.fromEntries(
+          (item.measurements ?? []).map(m => [
+            m.label,
+            m.value,
+          ])
+        ),
+
+        instructions: item.instructions ?? "",
+        maggam: false,
+      }))
+    : [newGarment()]
+);
+  const [unassignedMeasurements, setUnassignedMeasurements] = useState<
+    { label: string; value: string }[]
+  >(scanned?.unassigned_measurements ?? []);
   const [deliveryDate, setDeliveryDate] = useState<Date | null>(null);
   const [showDate, setShowDate] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(atMidnight(deliveryDate ?? new Date()));
@@ -61,6 +117,7 @@ export default function ManualOrder() {
   const [newStage, setNewStage] = useState("");
   const [measurementsOpen, setMeasurementsOpen] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [successVisible, setSuccessVisible] = useState(false);
   const [error, setError] = useState("");
   const [key] = useState(newKey);
   useEffect(() => { request<{ stages: string[] }>("/orders/workflow-stages").then(r => { if (r.stages?.length) setStages(r.stages); }).catch(() => {}); }, [request]);
@@ -112,6 +169,9 @@ export default function ManualOrder() {
         items:garments.map(g=>({name:g.name.trim(),quantity:Number(g.quantity),rate_paise:paise(g.rate)||Math.round(paise(g.amount)/Number(g.quantity)),category:"",fabric:"",colour:"",size:"",measurements:Object.entries(g.measurements).filter(([,v])=>v.trim()).map(([k,v])=>`${k}: ${v}`).join("\n"),instructions:g.instructions,extra_paise:0,maggam:g.maggam})),
         advance:paise(advance)>0?{amount_paise:paise(advance),method,idempotency_key:key}:null,
       });
+      // Show the new-order animation only after the backend confirms creation.
+      setSuccessVisible(true);
+      await new Promise(resolve => setTimeout(resolve, 2500));
       router.replace({pathname:"/orders/[id]",params:{id:res.id}});
     } catch(e) { setError(e instanceof Error?e.message:String(e)); setBusy(false); }
   };
@@ -175,6 +235,59 @@ export default function ManualOrder() {
           <Button compact textColor={PURPLE} onPress={()=>updateGarment(i,{measurements:{...g.measurements,[`Custom ${Object.keys(g.measurements).length-DEFAULT_MEASUREMENTS.length+1}`]:""}})}>＋ Add measurement</Button>
           <TextInput mode="outlined" dense label="Special instructions" value={g.instructions} onChangeText={v=>updateGarment(i,{instructions:v})} outlineColor={BORDER} activeOutlineColor={PURPLE} style={{backgroundColor:"white"}}/>
         </View>)}
+        {unassignedMeasurements.length > 0 ? (
+          <View style={{ backgroundColor: "#FFF7E8", borderRadius: 12, padding: 12, gap: 10, borderWidth: 1, borderColor: "#F1D6A5" }}>
+            <Text style={{ fontWeight: "900", color: "#805515" }}>Measurements to review</Text>
+            <Text style={{ color: "#805515", fontSize: 12 }}>
+              These values could not be confidently matched to a garment. Assign each one below.
+            </Text>
+            {unassignedMeasurements.map((measurement, index) => (
+              <View key={`${measurement.label}-${index}`} style={{ gap: 7 }}>
+                <Text style={{ color: "#302719", fontWeight: "700" }}>
+                  {measurement.label}: {measurement.value || "Unreadable"}
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {garments.map((garment, garmentIndex) => (
+                    <Button
+                      key={garmentIndex}
+                      compact
+                      mode="outlined"
+                      textColor={PURPLE}
+                      onPress={() => {
+                        updateGarment(garmentIndex, {
+                          measurements: {
+                            ...garment.measurements,
+                            [measurement.label]: measurement.value,
+                          },
+                        });
+                        setUnassignedMeasurements(old => old.filter((_, i) => i !== index));
+                        setMeasurementsOpen(old => ({ ...old, [garmentIndex]: true }));
+                      }}
+                    >
+                      Garment {garmentIndex + 1}
+                    </Button>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {scanned?.uncertain_fields?.length ? (
+          <View style={{ backgroundColor: "#FFF7E8", borderRadius: 12, padding: 12, gap: 5 }}>
+            <Text style={{ color: "#805515", fontWeight: "900" }}>Please verify unclear scan fields</Text>
+            {scanned.uncertain_fields.map((field, index) => (
+              <Text key={`${field}-${index}`} style={{ color: "#805515", fontSize: 12 }}>{field}</Text>
+            ))}
+          </View>
+        ) : null}
+        {scanned?.conflicts?.length ? (
+          <View style={{ backgroundColor: "#FFF0F0", borderRadius: 12, padding: 12, gap: 5 }}>
+            <Text style={{ color: "#9B2525", fontWeight: "900" }}>Scan differences found</Text>
+            {scanned.conflicts.map((conflict, index) => (
+              <Text key={`${conflict}-${index}`} style={{ color: "#9B2525", fontSize: 12 }}>{conflict}</Text>
+            ))}
+          </View>
+        ) : null}
         <Button mode="outlined" icon="plus" textColor={PURPLE} onPress={()=>{setGarments(old=>[...old,newGarment()]);setMeasurementsOpen(old=>({...old,[garments.length]:true}));}}>Add garment</Button>
       </Section>
       <Section icon="image-multiple-outline" title="Reference & Fabric Images" right={<Text style={{color:PURPLE,backgroundColor:LIGHT_PURPLE,borderRadius:12,overflow:"hidden",paddingHorizontal:9,paddingVertical:4,fontSize:11,fontWeight:"800"}}>{fabricImages.length+(referenceImage?1:0)} images</Text>}>
@@ -188,5 +301,34 @@ export default function ManualOrder() {
       {error?<HelperText type="error">{error}</HelperText>:null}
       <Button mode="contained" onPress={save} loading={busy} disabled={busy} buttonColor={PURPLE} contentStyle={{height:52}} labelStyle={{fontSize:15,fontWeight:"900"}}>Create Order</Button>
     </ScrollView>
+    
+<Modal
+  visible={successVisible}
+  animationType="none"
+  presentationStyle="fullScreen"
+  statusBarTranslucent
+>
+  <View
+    style={{
+      flex: 1,
+      backgroundColor: "#4B2D98",
+      justifyContent: "center",
+      alignItems: "center",
+    }}
+  >
+    <ExpoImage
+      source={require("../../assets/new_order_v2.gif")}
+      style={{
+        width: "100%",
+        maxWidth: 520,
+        aspectRatio: 1,
+      }}
+      contentFit="contain"
+      autoplay
+      transition={0}
+    />
+  </View>
+</Modal>
+
   </View>;
 }
