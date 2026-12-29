@@ -76,18 +76,45 @@ export async function shareInvoice(
   await sharePdf(uri, orderNumber);
 }
 
+
+
+
 export async function sendInvoiceToCustomer(
   phone: string,
   customerName: string,
   orderNumber: string,
   orderId: string
 ) {
-  // Validate the saved number before opening the share flow.
-  whatsappNumber(phone);
-
+  // Download invoice PDF
   const uri = await downloadInvoice(orderId, orderNumber);
 
-  // Opens Android's native sharing menu.
-  // Select WhatsApp and then the intended customer.
-  await sharePdf(uri, orderNumber);
+  // Load native sharing module only when invoice sharing is requested
+  const { default: Share, Social } = await import("react-native-share");
+
+  const number = whatsappNumber(phone);
+  const name = customerName.trim() || "there";
+
+  const message = [
+    `Hello ${name}! 🙏`,
+    "",
+    "Thank you for shopping with *Sri Vrindavan*. Your invoice is attached.",
+    "",
+    "We look forward to seeing you again!",
+    "",
+    "Warm regards,",
+    "*Team Sri Vrindavan*",
+  ].join("\n");
+
+  const shareOptions = {
+    social: Social.Whatsapp,
+    whatsAppNumber: number,
+    url: uri,
+    type: "application/pdf",
+    message,
+    title: `Invoice ${orderNumber}`,
+  } as Parameters<typeof Share.shareSingle>[0] & {
+    whatsAppNumber: string;
+  };
+
+  await Share.shareSingle(shareOptions);
 }
