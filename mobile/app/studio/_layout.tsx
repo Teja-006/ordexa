@@ -16,6 +16,8 @@ export default function StudioLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="create" />
       <Stack.Screen name="planner" />
+      <Stack.Screen name="history" />
+      <Stack.Screen name="approvals" />
     </Stack>
   );
 }

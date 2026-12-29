@@ -1,6 +1,7 @@
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { ScrollView, View, Pressable } from "react-native";
 import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,6 +10,7 @@ import { useAuth } from "../../src/auth";
 import { palette } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { useAppearance } from "../../src/appearance";
+import { useRequest } from "../../src/request";
 
 function StudioAction({
   icon,
@@ -72,6 +74,17 @@ export default function Studio() {
 
   const insets = useSafeAreaInsets();
   const { role } = useAuth();
+  const request = useRequest();
+  const [instagram, setInstagram] = useState<{connected:boolean; username:string|null; message:string}>({
+    connected: false, username: null, message: "Checking Instagram connection…"
+  });
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    request<typeof instagram>("/studio/instagram/status")
+      .then(value => { if (active) setInstagram(value); })
+      .catch(() => { if (active) setInstagram({connected:false, username:null, message:"Could not check Instagram connection."}); });
+    return () => { active = false; };
+  }, [request]));
 
   return (
     <ScrollView
@@ -211,22 +224,16 @@ export default function Studio() {
 
       <View style={{ flexDirection: "row", gap: 10 }}>
         <StudioAction
-          icon="auto-fix"
-          title="AI Caption"
-          subtitle="Write caption & tags"
-          onPress={() =>
-            router.push({
-              pathname: "/studio/create",
-              params: { type: "caption" },
-            })
-          }
-        />
-
-        <StudioAction
           icon="calendar-month-outline"
           title="Planner"
-          subtitle="Plan your content"
+          subtitle="Schedule approved posts"
           onPress={() => router.push("/studio/planner")}
+        />
+        <StudioAction
+          icon="history"
+          title="Post History"
+          subtitle="View published posts"
+          onPress={() => router.push("/studio/history")}
         />
       </View>
 
@@ -315,7 +322,7 @@ export default function Studio() {
                 fontSize: 11,
               }}
             >
-              Setup required
+              {instagram.connected ? "Connected" : "Not connected"}
             </Text>
           </View>
         </View>
@@ -327,9 +334,7 @@ export default function Studio() {
             lineHeight: 19,
           }}
         >
-          Connect the Sri Vrindavan professional Instagram account to enable
-          publishing. Posts will always be previewed and approved before going
-          live.
+          {instagram.message}. Posts are reviewed and approved before publishing.
         </Text>
 
         <Text
@@ -339,51 +344,11 @@ export default function Studio() {
             fontSize: 13,
           }}
         >
-          Account: @srivrindavan.fabric
+          Account: {instagram.username ? `@${instagram.username}` : "Sri Vrindavan Instagram"}
         </Text>
       </Card>
 
-      <Card
-        onPress={() => router.push("/studio/planner")}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        <View
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 14,
-            backgroundColor: palette.surfaceAlt,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <MaterialCommunityIcons
-            name="file-document-edit-outline"
-            size={22}
-            color={palette.brown}
-          />
-        </View>
 
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontWeight: "900", color: palette.text }}>
-            Drafts & schedule
-          </Text>
-
-          <Text style={{ color: palette.muted, fontSize: 12 }}>
-            Your saved content will appear here.
-          </Text>
-        </View>
-
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={22}
-          color={palette.muted}
-        />
-      </Card>
     </ScrollView>
   );
 }
