@@ -34,12 +34,19 @@ class OrderIn(BaseModel):
     new_customer: CustomerIn | None = None
     request_id: str | None = Field(None, max_length=64)
     expected_delivery_date: date
+    bill_number: str = Field("", max_length=100)
     delivery_method: Literal["PICKUP", "HOME"] = "PICKUP"
     notes: str = Field("", max_length=1000)
     discount_paise: int = Field(0, ge=0)
     gst_percent: float = Field(0, ge=0, le=28)
     items: list[ItemIn] = Field(min_length=1, max_length=50)
     advance: PaymentIn | None = None
+    reference_image_url: str = Field("", max_length=2000)
+    reference_image_public_id: str = Field("", max_length=300)
+    fabric_image_urls: list[str] = Field(default_factory=list, max_length=20)
+    fabric_image_public_ids: list[str] = Field(default_factory=list, max_length=20)
+    measurements: dict[str, str] = Field(default_factory=dict)
+    workflow_stages: list[str] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def one_customer(self):
@@ -58,6 +65,10 @@ class StageIn(BaseModel):
     ]
     worker: str = Field("", max_length=100)
     note: str = Field("", max_length=500)
+
+
+class WorkflowStageIn(BaseModel):
+    stage_index: int = Field(ge=0, le=19)
 
 
 class CancelIn(BaseModel):

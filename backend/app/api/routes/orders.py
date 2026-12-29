@@ -1,5 +1,7 @@
 
 import re
+import time
+import cloudinary.utils
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -8,9 +10,10 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.core.security import current_user, require_roles
+from app.core.config import get_settings
 from app.database import mongo
 from app.models import stages as s
-from app.schemas.order import CancelIn, OrderIn, PaymentIn, StageIn
+from app.schemas.order import CancelIn, OrderIn, PaymentIn, StageIn, WorkflowStageIn
 from app.services.dashboard import IST
 
 
@@ -51,6 +54,31 @@ def flow(maggam: bool) -> list[str]:
 
     return stages
 
+
+
+DEFAULT_ORDER_STAGES = [
+    "Order Placed",
+    "Cutting",
+    "Maggam",
+    "Stitching",
+    "Ready for Delivery",
+    "Delivered",
+]
+
+
+def normalize_stage_names(values: list[str]) -> list[str]:
+    cleaned = []
+    for value in values:
+        name = " ".join(str(value).strip().split())
+        if name and len(name) <= 60 and name.casefold() not in {x.casefold() for x in cleaned}:
+            cleaned.append(name)
+    if not cleaned or cleaned[0].casefold() != "order placed":
+        cleaned.insert(0, "Order Placed")
+    if "Delivered" not in cleaned:
+        cleaned.append("Delivered")
+    if len(cleaned) > 20:
+        raise HTTPException(422, "An order can have at most 20 stages")
+    return cleaned
 
 
 def stage_rank(status: str) -> int:
@@ -158,6 +186,24 @@ def open_order(order: dict):
 
 
 # ---------------------------------------------------------
+# ORDER IMAGE UPLOAD SIGNATURE
+# ---------------------------------------------------------
+
+@router.post("/upload-signature")
+async def order_upload_signature(actor: dict = Depends(current_user)):
+    settings = get_settings()
+    cloud_name = settings.cloudinary_cloud_name.strip()
+    api_key = settings.cloudinary_api_key.strip()
+    api_secret = settings.cloudinary_api_secret.get_secret_value().strip()
+    if not cloud_name or not api_key or not api_secret:
+        raise HTTPException(503, "Image storage is not configured")
+    timestamp = int(time.time())
+    folder = "ordexa/orders"
+    signature = cloudinary.utils.api_sign_request({"timestamp": timestamp, "folder": folder}, api_secret)
+    return {"cloud_name": cloud_name, "api_key": api_key, "timestamp": timestamp, "folder": folder, "signature": signature}
+
+
+# ---------------------------------------------------------
 # CREATE ORDER
 # ---------------------------------------------------------
 
@@ -167,6 +213,19 @@ async def create(
     actor: dict = Depends(current_user),
 ):
     db = mongo.get_db()
+
+    saved_defaults = await db["order_stage_templates"].find_one({"_id": "default"})
+    requested_stages = body.workflow_stages or (saved_defaults or {}).get("stages") or DEFAULT_ORDER_STAGES
+    workflow_stages = normalize_stage_names(requested_stages)
+
+    # Newly introduced stages become part of the default stage list for future orders.
+    known = {name.casefold() for name in ((saved_defaults or {}).get("stages") or DEFAULT_ORDER_STAGES)}
+    additions = [name for name in workflow_stages if name.casefold() not in known]
+    if additions:
+        merged = normalize_stage_names(list((saved_defaults or {}).get("stages") or DEFAULT_ORDER_STAGES) + additions)
+        await db["order_stage_templates"].update_one(
+            {"_id": "default"}, {"$set": {"stages": merged, "updated_at": now()}}, upsert=True
+        )
 
     customer = (
         await find("customers", body.customer_id)
@@ -247,6 +306,13 @@ async def create(
                 "customer_phone": cust["phone"],
                 "address": cust["address"],
                 "status": s.ORDER_PLACED,
+                "workflow_stages": workflow_stages,
+                "workflow_stage_index": 0,
+                "reference_image_url": body.reference_image_url,
+                "reference_image_public_id": body.reference_image_public_id,
+                "fabric_image_urls": body.fabric_image_urls,
+                "fabric_image_public_ids": body.fabric_image_public_ids,
+                "measurements": body.measurements,
                 "subtotal_paise": subtotal,
                 "total_paise": total,
                 "paid_paise": paid,
@@ -406,6 +472,16 @@ async def search(
 
 
 # ---------------------------------------------------------
+# DEFAULT ORDER WORKFLOW
+# ---------------------------------------------------------
+
+@router.get("/workflow-stages")
+async def get_workflow_stages():
+    saved = await mongo.get_db()["order_stage_templates"].find_one({"_id": "default"})
+    return {"stages": normalize_stage_names((saved or {}).get("stages") or DEFAULT_ORDER_STAGES)}
+
+
+# ---------------------------------------------------------
 # ORDER DETAILS
 # ---------------------------------------------------------
 
@@ -455,6 +531,38 @@ async def detail(order_id: str):
             .sort("changed_at", -1)
             .to_list(),
     })
+
+
+# ---------------------------------------------------------
+# ORDER-LEVEL WORKFLOW
+# ---------------------------------------------------------
+
+@router.post("/{order_id}/workflow-stage", status_code=204)
+async def move_workflow_stage(
+    order_id: str,
+    body: WorkflowStageIn,
+    actor: dict = Depends(current_user),
+):
+    db = mongo.get_db()
+    order = await find("orders", order_id)
+    open_order(order)
+    stages = normalize_stage_names(order.get("workflow_stages") or DEFAULT_ORDER_STAGES)
+    current = int(order.get("workflow_stage_index", 0))
+    if body.stage_index >= len(stages):
+        raise HTTPException(422, "Selected stage does not exist")
+    if abs(body.stage_index - current) != 1:
+        raise HTTPException(409, "Move the order one stage forward or backward")
+    old_name, new_name = stages[current], stages[body.stage_index]
+    await db["orders"].update_one(
+        {"_id": order["_id"], "status": {"$nin": s.CLOSED}},
+        {"$set": {"workflow_stage_index": body.stage_index, "workflow_stage_updated_at": now()}},
+    )
+    await db["order_history"].insert_one({
+        "order_id": order["_id"], "from": old_name, "to": new_name,
+        "changed_at": now(), "workflow_stage_index": body.stage_index,
+    })
+    await write_audit(actor, "ORDER", "workflow_stage_changed", order,
+                      {"from": old_name, "to": new_name}, None)
 
 
 # ---------------------------------------------------------
@@ -643,6 +751,7 @@ async def deliver(
         change = {
             "status": s.DELIVERED,
             "delivered_at": now(),
+            "workflow_stage_index": max(0, len(order.get("workflow_stages") or DEFAULT_ORDER_STAGES) - 1),
         }
 
         await db["orders"].update_one(
@@ -717,7 +826,14 @@ async def cancel(
             previous_status,
             s.CANCELLED,
             session,
-            note=body.reason,
+            note=body.note,
+            cancellation_reason=body.reason,
+        )
+
+        await db["orders"].update_one(
+            {"_id": order["_id"]},
+            {"$set": {"cancellation_reason": body.reason, "cancellation_note": body.note, "cancelled_at": now()}},
+            session=session,
         )
 
         await write_audit(
@@ -734,6 +850,32 @@ async def cancel(
         )
 
     await transaction(work)
+
+
+# ---------------------------------------------------------
+# DELETE ORDER (OWNER ONLY)
+# ---------------------------------------------------------
+
+@router.delete("/{order_id}", status_code=204)
+async def delete_order(
+    order_id: str,
+    actor: dict = Depends(current_user),
+):
+    if actor.get("role") != "owner":
+        raise HTTPException(403, "Only the owner can permanently delete an order")
+    db = mongo.get_db()
+    order = await find("orders", order_id)
+    await db["audit_logs"].insert_one({
+        "actor_id": actor["_id"],
+        "actor_username": actor.get("username", "unknown"),
+        "event": "ORDER", "action": "order_deleted",
+        "entity_type": "order", "entity_id": order.get("order_number", str(order["_id"])),
+        "created_at": now(),
+        "details": {"order_number": order.get("order_number"), "customer_name": order.get("customer_name"), "previous_status": order.get("status")},
+    })
+    for collection in ("order_items", "payments", "order_history", "invoices", "bill_scans", "production_tasks"):
+        await db[collection].delete_many({"order_id": order["_id"]})
+    await db["orders"].delete_one({"_id": order["_id"]})
 
 
 # ---------------------------------------------------------
