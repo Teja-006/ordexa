@@ -7,7 +7,13 @@ from app.core.security import require_roles
 from app.database import mongo
 from app.schemas.customer import CustomerIn
 
-router = APIRouter(prefix="/customers", tags=["customers"], dependencies=[Depends(require_roles("owner", "staff"))])
+router = APIRouter(
+    prefix="/customers",
+    tags=["customers"],
+    dependencies=[
+        Depends(require_roles("owner", "staff", "family"))
+    ],
+)
 
 def _oid(value: str) -> ObjectId:
     if not ObjectId.is_valid(value):
