@@ -192,18 +192,44 @@ export default function Dashboard() {
   };
 
   const quickActions: {
-    label: string;
-    detail: string;
-    icon: Icon;
-    path: string;
-    accent?: boolean;
-  }[] = [
-    { label: "AI Studio", detail: "Scan bills & measurements", icon: "scanner", path: "/studio", accent: true },
-    { label: "Customers", detail: "Directory & history", icon: "account-multiple-outline", path: "/customers" },
-    ...(isOwner
-      ? [{ label: "Reports", detail: "Shop analytics", icon: "chart-box-outline" as Icon, path: "/reports" }]
-      : []),
-  ];
+  label: string;
+  detail: string;
+  icon: Icon;
+  path: string;
+  accent?: boolean;
+}[] = [
+  {
+    label: "New Order",
+    detail: "Create a new order",
+    icon: "plus-circle-outline",
+    path: "/orders/new",
+  },
+
+  {
+    label: "AI Studio",
+    detail: "AI captions & hashtags",
+    icon: "instagram",
+    path: "/studio",
+    accent: true,
+  },
+  
+  {
+    label: "Customers",
+    detail: "Directory & history",
+    icon: "account-multiple-outline",
+    path: "/customers",
+  },
+  ...(isOwner
+    ? [
+        {
+          label: "Reports",
+          detail: "Shop analytics",
+          icon: "chart-box-outline" as Icon,
+          path: "/reports",
+        },
+      ]
+    : []),
+];
 
   const sectionTitleStyle = {
     color: palette.text,
@@ -652,7 +678,7 @@ export default function Dashboard() {
                 >
                   <MaterialCommunityIcons
                     name={action.icon}
-                    size={25}
+                    size={34}
                     color="#695786"
                   />
                   <View style={{ flex: 1, gap: 2 }}>
