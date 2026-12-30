@@ -1,5 +1,5 @@
-import { tabBarScrollHandler } from "../../src/tabBarMotion";
 
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "../../src/api";
 import { useAuth } from "../../src/auth";
-import { Donut } from "../../src/charts";
 import { authGet } from "../../src/request";
 import { palette } from "../../src/theme";
 import { DashboardSkeleton, rupees } from "../../src/ui";
@@ -48,25 +47,41 @@ type Data = {
   summary: Record<string, number>;
   money?: Record<string, number>;
   production: Record<string, number>;
-  priorities: Record<
-    string,
-    { count: number; orders: Order[] }
-  >;
+  priorities: Record<string, { count: number; orders: Order[] }>;
 };
-
-const STAGES = [
-  ["pending", "Pending", "#A9A1B6"],
-  ["cutting", "Cutting", "#E5A12B"],
-  ["maggam", "Maggam", "#9B8AB8"],
-  ["stitching", "Stitching", "#756A98"],
-  ["ready", "Ready", "#C28A32"],
-] as const;
 
 const PERIODS = [
   ["today", "Today"],
-  ["week", "This week"],
-  ["month", "This month"],
+  ["week", "This Week"],
+  ["month", "This Month"],
   ["custom", "Custom"],
+] as const;
+
+const STAGES: {
+  key: string;
+  label: string;
+  icon: Icon;
+  color: string;
+  background: string;
+}[] = [
+  { key: "pending", label: "Pending", icon: "text-box-outline", color: "#6F628B", background: "#EDE8F5" },
+  { key: "cutting", label: "Cutting", icon: "content-cut", color: "#A98232", background: "#F5EBD4" },
+  { key: "maggam", label: "Maggam", icon: "needle", color: "#77658F", background: "#EEE8F5" },
+  { key: "stitching", label: "Stitching", icon: "needle", color: "#6F628B", background: "#EDE8F5" },
+  { key: "ready", label: "Ready", icon: "hanger", color: "#A98232", background: "#F5EBD4" },
+];
+
+const METRICS: {
+  key: string;
+  label: string;
+  icon: Icon;
+  color: string;
+  background: string;
+}[] = [
+  { key: "active_orders", label: "Active Orders", icon: "clipboard-text-outline", color: "#675786", background: "#EEE9F5" },
+  { key: "in_production", label: "In Production", icon: "content-cut", color: "#A98232", background: "#F7EEDB" },
+  { key: "ready_orders", label: "Ready for Delivery", icon: "hanger", color: "#A98232", background: "#F7EEDB" },
+  { key: "overdue", label: "Overdue", icon: "clock-alert-outline", color: "#B85E50", background: "#F8E8E5" },
 ];
 
 const PRIORITIES: {
@@ -77,70 +92,18 @@ const PRIORITIES: {
   color: string;
   background: string;
 }[] = [
-  {
-    key: "due_today",
-    label: "Delivery today",
-    subtitle: "Orders due today",
-    icon: "truck-delivery-outline",
-    color: "#98651D",
-    background: "#F8EBCF",
-  },
-  {
-    key: "at_stitching",
-    label: "Collect from stitching",
-    subtitle: "Garments ready to collect",
-    icon: "scissors-cutting",
-    color: "#695B89",
-    background: "#EEE8F5",
-  },
-  {
-    key: "unpaid",
-    label: "Pending payments",
-    subtitle: "Orders with outstanding balances",
-    icon: "wallet-outline",
-    color: "#B85843",
-    background: "#F7E5E1",
-  },
+  { key: "due_today", label: "Delivery today", subtitle: "Orders scheduled for delivery", icon: "truck-delivery-outline", color: "#695B89", background: "#EEE8F5" },
+  { key: "at_stitching", label: "From stitching", subtitle: "Garments ready for inspection", icon: "hanger", color: "#A98232", background: "#F7EEDB" },
+  { key: "unpaid", label: "Pending payments", subtitle: "Bills awaiting final balance", icon: "currency-inr", color: "#B85E50", background: "#F8E8E5" },
 ];
 
-const TILES: [
-  string,
-  string,
-  Icon,
-  string,
-  string
-][] = [
-  [
-    "active_orders",
-    "Active Orders",
-    "clipboard-text-outline",
-    "#EEE8F3",
-    "#665A85",
-  ],
-  [
-    "in_production",
-    "In Production",
-    "content-cut",
-    "#F8EACF",
-    "#98651D",
-  ],
-  [
-    "ready_orders",
-    "Ready for Delivery",
-    "truck-delivery-outline",
-    "#EAE5F2",
-    "#6D608B",
-  ],
-  [
-    "overdue",
-    "Overdue",
-    "clock-alert-outline",
-    "#F6E5E1",
-    "#B65340",
-  ],
-];
+const money = (value: number) => rupees(value);
+const number = (value: number | undefined) => value ?? 0;
 
-const money = (v: number) => rupees(v);
+// Shared dashboard layout measurements.
+const PAGE_HORIZONTAL = 20;
+const SECTION_GAP = 22;
+const SECTION_CONTENT_GAP = 10;
 
 export default function Dashboard() {
   useAppearance();
@@ -151,7 +114,6 @@ export default function Dashboard() {
   const [period, setPeriod] = useState("today");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -171,33 +133,22 @@ export default function Dashboard() {
   const load = useCallback(
     async (query: string) => {
       const id = ++latest.current;
-
       setLoading(true);
       setError("");
 
       try {
-        const result = await authGet<Data>(
-          `/dashboard?${query}`
-        );
-
-        if (id === latest.current) {
-          setData(result);
-        }
+        const result = await authGet<Data>(`/dashboard?${query}`);
+        if (id === latest.current) setData(result);
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) {
           return restore();
         }
-
         if (id === latest.current) {
           setData(null);
-          setError(
-            e instanceof Error ? e.message : String(e)
-          );
+          setError(e instanceof Error ? e.message : String(e));
         }
       } finally {
-        if (id === latest.current) {
-          setLoading(false);
-        }
+        if (id === latest.current) setLoading(false);
       }
     },
     [restore]
@@ -213,24 +164,57 @@ export default function Dashboard() {
     }
   }, [period, load]);
 
-  const stageTotal = data
-    ? STAGES.reduce(
-        (n, [key]) => n + (data.production[key] || 0),
-        0
-      )
-    : 0;
-
   const openPriority = (key: string) => {
-    const filters: Record<string, string> = {
-      due_today: "due_today",
-      at_stitching: "at_stitching",
-      unpaid: "unpaid",
-    };
-
     router.push({
       pathname: "/orders",
-      params: { view: filters[key] },
+      params: { view: key },
     });
+  };
+
+  const isOwner = role === "owner";
+  const hubLabel =
+    role === "owner"
+      ? "ADMIN HUB"
+      : role === "family"
+        ? "FAMILY HUB"
+        : role === "developer"
+          ? "DEVELOPER HUB"
+          : "STAFF HUB";
+
+  const stageTotal = data
+    ? STAGES.reduce((total, stage) => total + number(data.production[stage.key]), 0)
+    : 0;
+
+  const taskDescription = (key: string, count: number) => {
+    if (key === "due_today") return `${count} orders scheduled for pick-up`;
+    if (key === "at_stitching") return `${count} garments ready for inspection`;
+    return `${count} bills awaiting final balance`;
+  };
+
+  const quickActions: {
+    label: string;
+    detail: string;
+    icon: Icon;
+    path: string;
+    accent?: boolean;
+  }[] = [
+    { label: "AI Studio", detail: "Scan bills & measurements", icon: "scanner", path: "/studio", accent: true },
+    { label: "Customers", detail: "Directory & history", icon: "account-multiple-outline", path: "/customers" },
+    ...(isOwner
+      ? [{ label: "Reports", detail: "Shop analytics", icon: "chart-box-outline" as Icon, path: "/reports" }]
+      : []),
+  ];
+
+  const sectionTitleStyle = {
+    color: palette.text,
+    fontSize: 21,
+    fontWeight: "800" as const,
+    lineHeight: 28,
+  };
+
+  const sectionStyle = {
+    width: "100%" as const,
+    gap: SECTION_CONTENT_GAP,
   };
 
   return (
@@ -240,10 +224,10 @@ export default function Dashboard() {
       scrollEventThrottle={16}
       style={{ backgroundColor: palette.background }}
       contentContainerStyle={{
-        paddingHorizontal: 20,
+        paddingHorizontal: PAGE_HORIZONTAL,
         paddingTop: insets.top + 12,
-        paddingBottom: 28,
-        gap: 18,
+        paddingBottom: 34,
+        gap: SECTION_GAP,
       }}
       refreshControl={
         <RefreshControl
@@ -260,22 +244,23 @@ export default function Dashboard() {
       }
       showsVerticalScrollIndicator={false}
     >
-      {/* SHOP HEADER */}
+      {/* SHOP IDENTITY */}
       <View
         style={{
+          width: "100%",
           flexDirection: "row",
           alignItems: "center",
-          gap: 12,
+          gap: 11,
         }}
       >
         <View
           style={{
-            width: 56,
-            height: 56,
-            borderRadius: 28,
-            backgroundColor: "#F7F3EF",
-            borderWidth: 1,
-            borderColor: palette.border,
+            width: 62,
+            height: 62,
+            borderRadius: 31,
+            backgroundColor: "#FBF8F3",
+            borderWidth: 1.2,
+            borderColor: "#C7AC70",
             alignItems: "center",
             justifyContent: "center",
             overflow: "hidden",
@@ -284,53 +269,61 @@ export default function Dashboard() {
           <Image
             source={require("../../assets/sri-vrindavan-logo.png")}
             resizeMode="contain"
-            style={{ width: 49, height: 49 }}
+            style={{ width: 56, height: 56 }}
           />
         </View>
 
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text
-            style={{
-              fontSize: 22,
-              fontWeight: "800",
-              color: palette.text,
-            }}
-          >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 22, fontWeight: "800", color: palette.text }}>
             Sri Vrindavan
           </Text>
-
-          <Text
-            style={{
-              fontSize: 13,
-              color: palette.muted,
-            }}
-          >
+          <Text style={{ fontSize: 12, color: palette.muted }}>
             Bespoke Garments & Tailoring
           </Text>
+          <View
+            style={{
+              alignSelf: "flex-start",
+              marginTop: 3,
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: "#C7AC70",
+              backgroundColor: "#F3EDF7",
+            }}
+          >
+            <Text style={{ color: "#665482", fontSize: 9, fontWeight: "800", letterSpacing: 0.7 }}>
+              {hubLabel}
+            </Text>
+          </View>
         </View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Open profile and account settings"
+          accessibilityLabel="Search orders"
+          onPress={() => router.push("/orders")}
+          hitSlop={8}
+          style={{ padding: 5 }}
+        >
+          <MaterialCommunityIcons name="magnify" size={27} color={palette.text} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open profile"
           onPress={() => router.push("/profile")}
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: palette.surfaceAlt,
+            width: 42,
+            height: 42,
+            borderRadius: 21,
+            backgroundColor: "#F0EBF5",
             borderWidth: 1,
-            borderColor: palette.border,
+            borderColor: "#C9BED8",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text
-            style={{
-              color: palette.brown,
-              fontWeight: "900",
-              fontSize: 17,
-            }}
-          >
+          <Text style={{ color: "#665482", fontWeight: "900", fontSize: 17 }}>
             {(username || "A").charAt(0).toUpperCase()}
           </Text>
         </Pressable>
@@ -346,168 +339,73 @@ export default function Dashboard() {
               // Keep the current session if the sign-out request fails.
             }
           }}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: palette.surfaceAlt,
-            borderWidth: 1,
-            borderColor: palette.border,
-            alignItems: "center",
-            justifyContent: "center",
-            marginLeft: 2,
-          }}
+          hitSlop={8}
+          style={{ padding: 4, marginLeft: 1 }}
         >
-          <MaterialCommunityIcons
-            name="logout"
-            size={23}
-            color={palette.brown}
-          />
+          <MaterialCommunityIcons name="logout" size={21} color={palette.brown} />
         </Pressable>
       </View>
 
-      {/* SEARCH - GREETING REMOVED */}
-      <Pressable
-        onPress={() => router.push("/orders")}
+      {/* DATE RANGE */}
+      <View
         style={{
-          height: 52,
-          borderRadius: 17,
-          backgroundColor: palette.surface,
-          borderWidth: 1,
-          borderColor: palette.border,
+          width: "100%",
           flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: 15,
-          gap: 10,
+          backgroundColor: "#EAE4F1",
+          borderRadius: 24,
+          padding: 4,
+          gap: 2,
         }}
       >
-        <MaterialCommunityIcons
-          name="magnify"
-          size={22}
-          color={palette.muted}
-        />
-
-        <Text
-          style={{
-            color: palette.muted,
-            fontSize: 14,
-            flex: 1,
-          }}
-        >
-          Search orders, customers...
-        </Text>
-
-        <MaterialCommunityIcons
-          name="microphone-outline"
-          size={21}
-          color={palette.brown}
-        />
-      </Pressable>
-
-      {/* QUICK ACTIONS */}
-      <View style={{ flexDirection: "row", gap: 9 }}>
-        {[
-          ["New Order", "plus-circle-outline", "/orders/new"],
-          ["AI Studio", "instagram", "/studio"],
-          ["Customers", "account-group-outline", "/customers"],
-          ...(role === "owner"
-            ? [["Financial Report", "chart-box-outline", "/reports"]]
-            : []),
-        ].map(([label, icon, path], i) => (
-          <Pressable
-            key={label}
-            onPress={() => router.push(path as never)}
-            style={{
-              flex: 1,
-              minHeight: 86,
-              borderRadius: 18,
-              backgroundColor:
-                i === 0 ? palette.surfaceAlt : palette.surface,
-              borderWidth: 1,
-              borderColor: palette.border,
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 7,
-              paddingHorizontal: 4,
-            }}
-          >
-            <MaterialCommunityIcons
-              name={icon as Icon}
-              size={25}
-              color={palette.brown}
-            />
-
-            <Text
+        {PERIODS.map(([value, label]) => {
+          const active = period === value;
+          return (
+            <Pressable
+              key={value}
+              onPress={() => setPeriod(value)}
               style={{
-                color: palette.text,
-                fontWeight: "700",
-                fontSize: 12,
-                textAlign: "center",
-                width: "100%",
-                lineHeight: 16,
+                flex: 1,
+                minHeight: 36,
+                borderRadius: 20,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: 3,
+                backgroundColor: active ? "#68458F" : "transparent",
               }}
             >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: active ? "#FFFFFF" : "#292333",
+                  fontSize: 12,
+                  fontWeight: active ? "800" : "600",
+                }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      {/* DATE FILTERS */}
-      <Animated.ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8 }}
-      >
-        {PERIODS.map(([value, label]) => (
-          <Pressable
-            key={value}
-            onPress={() => setPeriod(value)}
-            style={{
-              paddingHorizontal: 17,
-              paddingVertical: 11,
-              borderRadius: 13,
-              backgroundColor:
-                period === value
-                  ? palette.gold
-                  : palette.surfaceAlt,
-            }}
-          >
-            <Text
-              style={{
-                color: palette.brown,
-                fontWeight: period === value ? "800" : "500",
-              }}
-            >
-              {period === value ? "✓  " : ""}
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </Animated.ScrollView>
-
       {period === "custom" && (
-        <View style={{ gap: 8 }}>
-          <TextInput
-            mode="outlined"
-            label="From (YYYY-MM-DD)"
-            value={from}
-            onChangeText={setFrom}
-          />
-
-          <TextInput
-            mode="outlined"
-            label="To (YYYY-MM-DD)"
-            value={to}
-            onChangeText={setTo}
-          />
-
+        <View
+          style={{
+            width: "100%",
+            padding: 13,
+            borderRadius: 17,
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.border,
+            gap: 8,
+          }}
+        >
+          <TextInput mode="outlined" label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} />
+          <TextInput mode="outlined" label="To (YYYY-MM-DD)" value={to} onChangeText={setTo} />
           <Button
             mode="contained"
-            buttonColor={palette.brown}
-            onPress={() =>
-              load(`period=custom&from=${from}&to=${to}`)
-            }
+            buttonColor="#68458F"
+            onPress={() => load(`period=custom&from=${from}&to=${to}`)}
           >
             Apply dates
           </Button>
@@ -515,257 +413,271 @@ export default function Dashboard() {
       )}
 
       {error ? (
-        <View>
+        <View style={{ width: "100%" }}>
           <HelperText type="error">{error}</HelperText>
-          <Button onPress={() => load(`period=${period}`)}>
-            Try again
-          </Button>
+          <Button onPress={() => load(`period=${period}`)}>Try again</Button>
         </View>
       ) : null}
 
-      {/* SKELETON LOADING PRESERVED */}
       {!data && loading ? <DashboardSkeleton /> : null}
 
       {data && (
         <>
-          {/* BUSINESS OVERVIEW */}
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: 10,
-            }}
-          >
-            {TILES.map(
-              ([key, label, icon, bg, fg]) => (
-                <Pressable
-                  key={key}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/orders",
-                      params: { view: key },
-                    })
-                  }
-                  style={{
-                    width: "48%",
-                    flexGrow: 1,
-                    minHeight: 102,
-                    borderRadius: 22,
-                    backgroundColor: bg,
-                    padding: 15,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                  }}
-                >
-                  <MaterialCommunityIcons
-                    name={icon}
-                    size={29}
-                    color={fg}
-                  />
+          {/* OWNER LEDGER */}
+          {isOwner && data.money ? (
+            <View style={sectionStyle}>
+              <Text style={sectionTitleStyle}>
+                Daily Ledger
+              </Text>
 
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        color: palette.muted,
-                        fontSize: 12,
-                      }}
-                    >
-                      {label}
-                    </Text>
+              <Pressable
+                onPress={() => router.push("/reports")}
+                style={{
+                  width: "100%",
+                  backgroundColor: "#F2EDF6",
+                  borderWidth: 1.2,
+                  borderColor: "#C6AE78",
+                  borderRadius: 18,
+                  padding: 16,
+                  gap: 8,
+                  shadowColor: "#4A3A5B",
+                  shadowOpacity: 0.08,
+                  shadowRadius: 9,
+                  shadowOffset: { width: 0, height: 4 },
+                  elevation: 3,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                  <Text style={{ color: "#30283B", fontSize: 13, fontWeight: "800" }}>
+                    Today’s Takings
+                  </Text>
+                  <Text style={{ color: palette.muted, fontSize: 12 }}>
+                    • {data.from_date}
+                  </Text>
+                </View>
 
-                    <Text
-                      style={{
-                        color: fg,
-                        fontSize: 30,
-                        fontWeight: "800",
-                      }}
-                    >
-                      {data.summary[key] ?? 0}
+                <Text style={{ color: "#654487", fontSize: 35, fontWeight: "900", letterSpacing: -1 }}>
+                  {money(number(data.money.sales_paise))}
+                </Text>
+
+                <View style={{ flexDirection: "row", gap: 25 }}>
+                  <View style={{ gap: 2 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#68458F" }} />
+                      <Text style={{ color: palette.muted, fontSize: 12 }}>Collected</Text>
+                    </View>
+                    <Text style={{ color: palette.text, fontSize: 17, fontWeight: "800", marginLeft: 13 }}>
+                      {money(number(data.money.collected_paise))}
                     </Text>
                   </View>
-                </Pressable>
-              )
-            )}
-          </View>
 
-          {/* FINANCIAL OVERVIEW - OWNER ONLY */}
-          {role === "owner" && data.money ? (
-            <View
-              style={{
-                backgroundColor: palette.surface,
-                borderWidth: 1,
-                borderColor: palette.border,
-                borderRadius: 23,
-                padding: 19,
-                gap: 8,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 18,
-                  fontWeight: "700",
-                  color: palette.text,
-                }}
-              >
-                Today’s Financial Overview
-              </Text>
+                  <View style={{ gap: 2 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#C4A04D" }} />
+                      <Text style={{ color: palette.muted, fontSize: 12 }}>Pending</Text>
+                    </View>
+                    <Text style={{ color: palette.text, fontSize: 17, fontWeight: "800", marginLeft: 13 }}>
+                      {money(number(data.money.pending_paise))}
+                    </Text>
+                  </View>
+                </View>
 
-              <Text
-                style={{
-                  color: palette.muted,
-                  fontSize: 12,
-                }}
-              >
-                {data.from_date} to {data.to_date}
-              </Text>
-
-              <Text
-                style={{
-                  fontSize: 31,
-                  fontWeight: "800",
-                  color: palette.brown,
-                }}
-              >
-                {money(data.money.sales_paise || 0)}
-              </Text>
-
-              <Text
-                style={{
-                  color: palette.muted,
-                  fontSize: 13,
-                }}
-              >
-                Collected {money(data.money.collected_paise || 0)}
-                {"  ·  "}
-                Pending {money(data.money.pending_paise || 0)}
-              </Text>
-
-              <Pressable onPress={() => router.push("/reports")}>
-                <Text
-                  style={{
-                    color: palette.brown,
-                    fontWeight: "800",
-                  }}
-                >
-                  Open financial report →
+                <View style={{ height: 1, backgroundColor: "#D8CFE0", marginTop: 3 }} />
+                <Text style={{ color: "#695B7B", fontSize: 12, fontStyle: "italic", fontWeight: "600" }}>
+                  Financial Report & Analytics  →
                 </Text>
               </Pressable>
             </View>
           ) : null}
 
-          {/* ORDERS BY STAGE */}
+          {/* WORKSHOP / ATELIER PIPELINE */}
           <View
             style={{
-              backgroundColor: palette.surface,
-              borderWidth: 1,
-              borderColor: palette.border,
-              borderRadius: 23,
-              padding: 18,
-              gap: 15,
+              width: "100%",
+              backgroundColor: "#F0EBF6",
+              borderWidth: 1.2,
+              borderColor: "#C8BBD9",
+              borderRadius: 19,
+              padding: 15,
+              gap: 13,
+              shadowColor: "#4A3A5B",
+              shadowOpacity: 0.07,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 2,
             }}
           >
-            <Text
-              style={{
-                fontSize: 18,
-                fontWeight: "700",
-                color: palette.text,
-              }}
-            >
-              Orders by Stage
-            </Text>
+            <View style={{ gap: 3 }}>
+              <Text style={{ color: "#4F3B70", fontSize: 16, fontWeight: "900", letterSpacing: 0.4 }}>
+                {isOwner ? "WORKLOAD" : "ATELIER WORKLOAD"}
+              </Text>
+              <Text style={{ color: palette.muted, fontSize: 12 }}>
+                {stageTotal} garments moving across workshop stages
+              </Text>
+            </View>
 
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 16,
-              }}
-            >
-              <Donut
-                total={stageTotal}
-                parts={STAGES.map(([key, , color]) => ({
-                  value: data.production[key] || 0,
-                  color,
-                }))}
-              />
-
-              <View style={{ flex: 1, gap: 11 }}>
-                {STAGES.map(([key, label, color]) => (
-                  <View
-                    key={key}
+            <View style={{ flexDirection: "row", gap: 7 }}>
+              {METRICS.map((metric) => (
+                <Pressable
+                  key={metric.key}
+                  onPress={() =>
+                    router.push({ pathname: "/orders", params: { view: metric.key } })
+                  }
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingVertical: 10,
+                    paddingHorizontal: 3,
+                    borderRadius: 13,
+                    backgroundColor: "#F8F5FA",
+                    borderWidth: 1.2,
+                    borderColor:
+                      metric.key === "overdue"
+                        ? "#D99A8E"
+                        : metric.key === "ready_orders"
+                          ? "#C6AE78"
+                          : "#C8BDD8",
+                  }}
+                >
+                  <Text style={{ color: metric.color, fontSize: 25, fontWeight: "900" }}>
+                    {number(data.summary[metric.key])}
+                  </Text>
+                  <Text
                     style={{
-                      flexDirection: "row",
+                      color: palette.text,
+                      fontSize: 9,
+                      lineHeight: 12,
+                      textAlign: "center",
+                      marginTop: 2,
+                    }}
+                  >
+                    {metric.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={{ paddingTop: 1 }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+                {STAGES.map((stage) => (
+                  <Pressable
+                    key={stage.key}
+                    onPress={() =>
+                      router.push({ pathname: "/orders", params: { view: stage.key } })
+                    }
+                    style={{
+                      flex: 1,
                       alignItems: "center",
-                      gap: 8,
+                      gap: 4,
                     }}
                   >
                     <View
                       style={{
-                        width: 9,
-                        height: 9,
-                        borderRadius: 5,
-                        backgroundColor: color,
-                      }}
-                    />
-
-                    <Text
-                      style={{
-                        color: palette.text,
-                        flex: 1,
-                        fontSize: 13,
-                      }}
-                    >
-                      {label}
-                    </Text>
-
-                    <Text
-                      style={{
-                        color: palette.text,
-                        fontWeight: "700",
+                        width: 43,
+                        height: 43,
+                        borderRadius: 22,
+                        backgroundColor: "#FFFFFF",
+                        borderWidth: 1,
+                        borderColor: "#DDD5E6",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        shadowColor: "#49385C",
+                        shadowOpacity: 0.08,
+                        shadowRadius: 4,
+                        shadowOffset: { width: 0, height: 2 },
+                        elevation: 2,
                       }}
                     >
-                      {data.production[key] || 0}
+                      <MaterialCommunityIcons name={stage.icon} size={22} color="#695786" />
+                    </View>
+
+                    <Text style={{ color: palette.text, fontSize: 10, fontWeight: "600" }}>
+                      {stage.label}
                     </Text>
-                  </View>
+
+                    <View
+                      style={{
+                        minWidth: 25,
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 10,
+                        backgroundColor: stage.color,
+                        alignItems: "center",
+                      }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>
+                        {number(data.production[stage.key])}
+                      </Text>
+                    </View>
+                  </Pressable>
                 ))}
               </View>
             </View>
           </View>
 
-          {/* DAILY PRIORITIES */}
-          <View style={{ gap: 11 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
+          {/* QUICK ACTIONS */}
+          <View style={sectionStyle}>
+            <Text style={sectionTitleStyle}>
+              Quick Actions
+            </Text>
+
+            <Animated.ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{
+                gap: 10,
+                paddingBottom: 3,
+                paddingRight: 2,
               }}
             >
-              <Text
-                style={{
-                  fontSize: 19,
-                  fontWeight: "800",
-                  color: palette.text,
-                }}
-              >
-                Daily Priorities
-              </Text>
+              {quickActions.map((action) => (
+                <Pressable
+                  key={action.label}
+                  onPress={() => router.push(action.path as never)}
+                  style={{
+                    width: 158,
+                    minHeight: 75,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 11,
+                    borderRadius: 14,
+                    backgroundColor: palette.surface,
+                    borderWidth: 1,
+                    borderColor: "#DAD4E1",
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name={action.icon}
+                    size={25}
+                    color="#695786"
+                  />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: "800" }}>
+                      {action.label}
+                    </Text>
+                    <Text style={{ color: palette.muted, fontSize: 10, lineHeight: 13 }}>
+                      {action.detail}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </Animated.ScrollView>
+          </View>
 
-              <Text
-                style={{
-                  color: palette.muted,
-                  fontSize: 11,
-                }}
-              >
-                Tap to view orders
+          {/* PRIORITY TASKS */}
+          <View style={sectionStyle}>
+            <View style={{ gap: 2 }}>
+              <Text style={sectionTitleStyle}>
+                {isOwner ? "Priority Tasks" : "Needs You Today"}
               </Text>
             </View>
 
             {PRIORITIES.map((item) => {
-              const priority = data.priorities[item.key];
-              const orders = priority?.orders || [];
-              const count = priority?.count ?? 0;
+              const count = number(data.priorities?.[item.key]?.count);
 
               return (
                 <Pressable
@@ -774,140 +686,45 @@ export default function Dashboard() {
                   accessibilityLabel={`${item.label}, ${count} orders`}
                   onPress={() => openPriority(item.key)}
                   style={{
+                    width: "100%",
+                    minHeight: 54,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 11,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    borderRadius: 13,
                     backgroundColor: palette.surface,
                     borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: 18,
-                    padding: 14,
-                    gap: 11,
+                    borderColor: "#DAD4E1",
                   }}
                 >
                   <View
                     style={{
-                      flexDirection: "row",
+                      width: 31,
+                      height: 31,
+                      borderRadius: 10,
+                      backgroundColor: item.background,
                       alignItems: "center",
-                      gap: 12,
+                      justifyContent: "center",
                     }}
                   >
-                    <View
-                      style={{
-                        width: 43,
-                        height: 43,
-                        borderRadius: 15,
-                        backgroundColor: item.background,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <MaterialCommunityIcons
-                        name={item.icon}
-                        size={22}
-                        color={item.color}
-                      />
-                    </View>
-
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text
-                        style={{
-                          color: palette.text,
-                          fontWeight: "800",
-                          fontSize: 14,
-                        }}
-                      >
-                        {item.label}
-                      </Text>
-
-                      <Text
-                        style={{
-                          color: palette.muted,
-                          fontSize: 11,
-                        }}
-                      >
-                        {item.subtitle}
-                      </Text>
-                    </View>
-
-                    <Text
-                      style={{
-                        color: item.color,
-                        fontSize: 25,
-                        fontWeight: "900",
-                      }}
-                    >
-                      {count}
-                    </Text>
-
-                    <MaterialCommunityIcons
-                      name="chevron-right"
-                      size={22}
-                      color={palette.muted}
-                    />
+                    <MaterialCommunityIcons name={item.icon} size={18} color={item.color} />
                   </View>
 
-                  {orders.length > 0 ? (
-                    <View
-                      style={{
-                        borderTopWidth: 1,
-                        borderTopColor: palette.border,
-                        paddingTop: 9,
-                        gap: 7,
-                      }}
-                    >
-                      {orders.slice(0, 2).map((order) => (
-                        <View
-                          key={order.order_number}
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 8,
-                          }}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={{
-                                color: palette.text,
-                                fontSize: 12,
-                                fontWeight: "700",
-                              }}
-                            >
-                              {order.order_number}
-                            </Text>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: "800" }}>
+                      {item.label}
+                    </Text>
+                    <Text style={{ color: palette.muted, fontSize: 11 }}>
+                      {taskDescription(item.key, count)}
+                    </Text>
+                  </View>
 
-                            <Text
-                              style={{
-                                color: palette.muted,
-                                fontSize: 11,
-                              }}
-                            >
-                              {order.customer_name}
-                            </Text>
-                          </View>
-
-                          <Text
-                            style={{
-                              color: palette.muted,
-                              fontSize: 10,
-                            }}
-                          >
-                            Due {order.expected_delivery_date}
-                          </Text>
-                        </View>
-                      ))}
-
-                      {count > orders.length ? (
-                        <Text
-                          style={{
-                            color: palette.secondary,
-                            fontSize: 11,
-                            fontWeight: "700",
-                          }}
-                        >
-                          +{count - orders.length} more orders
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : null}
+                  <Text style={{ color: item.color, fontSize: 19, fontWeight: "900" }}>
+                    {count}
+                  </Text>
+                  <MaterialCommunityIcons name="chevron-right" size={19} color={palette.muted} />
                 </Pressable>
               );
             })}
