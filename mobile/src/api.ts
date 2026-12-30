@@ -103,6 +103,30 @@ function friendlyValidationMessage(error: any): string {
     return "One of the entered details is too long. Please shorten it.";
   }
 
+    if (field === "username") {
+    return "Username must be 3–50 characters and contain only letters, numbers, dots, hyphens or underscores.";
+  }
+
+  if (field === "display_name") {
+    return "Please enter a name between 1 and 80 characters.";
+  }
+
+  if (field === "email") {
+    return "Please enter a valid email address.";
+  }
+
+  if (field === "password") {
+    return "Password must be between 6 and 128 characters.";
+  }
+
+  if (field === "role") {
+    return "Please select a valid user role.";
+  }
+
+  if (field === "view_financial_reports") {
+    return "Financial report access can only be enabled for Family accounts.";
+  }
+  
   return "Please check your order details and try again.";
 }
 
