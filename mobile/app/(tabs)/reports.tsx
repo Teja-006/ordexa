@@ -1,10 +1,12 @@
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
-import { useMemo, useState } from "react";
-import { ScrollView, View, Pressable } from "react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { View, Pressable, Animated, type ScrollViewInstance } from "react-native";
 import {
   Button,
   HelperText,
@@ -328,6 +330,16 @@ function DataSection({
 
 export default function Reports() {
   const request = useRequest();
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const frame = requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [])
+  );
   const today = todayString();
 
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
@@ -434,7 +446,10 @@ const file = await File.downloadFileAsync(
 
   return (
     <Page title="">
-      <ScrollView
+      <Animated.ScrollView
+        ref={scrollRef}
+        onScroll={tabBarScrollHandler}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 20, paddingBottom: 28 }}
       >
@@ -668,7 +683,7 @@ const file = await File.downloadFileAsync(
             </Text>
           </>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
     </Page>
   );
 }

@@ -1,3 +1,4 @@
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
@@ -5,8 +6,10 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, View, Image } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, Pressable, View, Image,
+  Animated,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Button,
@@ -73,6 +76,16 @@ export default function Orders() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const listRef = useRef<FlatList<Order> | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const frame = requestAnimationFrame(() => {
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [])
+  );
 
   // Sync the selected filter whenever dashboard navigation changes.
   useEffect(() => {
@@ -286,7 +299,10 @@ export default function Orders() {
           <ListSkeleton rows={5} />
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
+          ref={listRef}
+          onScroll={tabBarScrollHandler}
+          scrollEventThrottle={16}
           data={data.items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{

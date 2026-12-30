@@ -1,5 +1,7 @@
-import { router } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { useCallback, useRef } from "react";
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
+import { router, useFocusEffect } from "expo-router";
+import { View, Animated, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Text } from "react-native-paper";
 import { useAuth } from "../../src/auth";
@@ -11,9 +13,22 @@ export default function Profile() {
   useAppearance();
   const insets = useSafeAreaInsets();
   const { displayName, username, role, signOut } = useAuth();
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const frame = requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [])
+  );
 
   return (
-    <ScrollView
+    <Animated.ScrollView
+      ref={scrollRef}
+      onScroll={tabBarScrollHandler}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: palette.background }}
       contentContainerStyle={{
         paddingHorizontal: 19,
@@ -55,6 +70,6 @@ export default function Profile() {
       </Section>
 
       <Button mode="outlined" textColor={palette.red} style={{ borderColor: palette.border, borderRadius: 14 }} contentStyle={{ height: 46 }} onPress={signOut} icon="logout">Sign out</Button>
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

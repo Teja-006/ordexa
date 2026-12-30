@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { View, Animated, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Button,
@@ -58,6 +60,16 @@ export default function UsersScreen() {
   const [emailValue, setEmailValue] = useState("");
 
   const [roleEditId, setRoleEditId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const frame = requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [])
+  );
 
   const load = useCallback(async () => {
     try {
@@ -215,7 +227,10 @@ export default function UsersScreen() {
   };
 
   return (
-    <ScrollView
+    <Animated.ScrollView
+      ref={scrollRef}
+      onScroll={tabBarScrollHandler}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: palette.background }}
       contentContainerStyle={{
         paddingHorizontal: 16,
@@ -828,6 +843,6 @@ export default function UsersScreen() {
           ))
         )}
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

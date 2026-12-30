@@ -1,6 +1,7 @@
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
 
 import { useCallback, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View, Animated, type ScrollViewInstance } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, HelperText, Text } from "react-native-paper";
@@ -439,6 +440,7 @@ export default function AuditScreen() {
   const [loading, setLoading] = useState(false);
 
   const loadingRef = useRef(false);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
 
   const load = useCallback(async () => {
     if (loadingRef.current) return;
@@ -465,12 +467,19 @@ export default function AuditScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      const frame = requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
       load();
+      return () => cancelAnimationFrame(frame);
     }, [load])
   );
 
   return (
-    <ScrollView
+    <Animated.ScrollView
+      ref={scrollRef}
+      onScroll={tabBarScrollHandler}
+      scrollEventThrottle={16}
       style={{
         flex: 1,
         backgroundColor: palette.background,
@@ -559,6 +568,6 @@ export default function AuditScreen() {
           log={log}
         />
       ))}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

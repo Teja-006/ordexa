@@ -1,13 +1,15 @@
+import { tabBarScrollHandler } from "../../src/tabBarMotion";
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   RefreshControl,
-  ScrollView,
+  type ScrollViewInstance,
   View,
   Pressable,
   Image,
+  Animated,
 } from "react-native";
 import { Button, HelperText, Text, TextInput } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -155,6 +157,16 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
 
   const latest = useRef(0);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const frame = requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [])
+  );
 
   const load = useCallback(
     async (query: string) => {
@@ -222,7 +234,10 @@ export default function Dashboard() {
   };
 
   return (
-    <ScrollView
+    <Animated.ScrollView
+      ref={scrollRef}
+      onScroll={tabBarScrollHandler}
+      scrollEventThrottle={16}
       style={{ backgroundColor: palette.background }}
       contentContainerStyle={{
         paddingHorizontal: 20,
@@ -439,7 +454,7 @@ export default function Dashboard() {
       </View>
 
       {/* DATE FILTERS */}
-      <ScrollView
+      <Animated.ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8 }}
@@ -469,7 +484,7 @@ export default function Dashboard() {
             </Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {period === "custom" && (
         <View style={{ gap: 8 }}>
@@ -899,6 +914,6 @@ export default function Dashboard() {
           </View>
         </>
       )}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
