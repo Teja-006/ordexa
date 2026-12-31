@@ -1,3 +1,4 @@
+
 import { tabBarScrollHandler } from "../../src/tabBarMotion";
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -7,7 +8,11 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, View, Image,
+import {
+  FlatList,
+  Pressable,
+  View,
+  Image,
   Animated,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +36,7 @@ type Order = {
   status: string;
   expected_delivery_date: string;
   garments: number;
+  garment_names?: string[];
   reference_image_url?: string;
 };
 
@@ -81,8 +87,12 @@ export default function Orders() {
   useFocusEffect(
     useCallback(() => {
       const frame = requestAnimationFrame(() => {
-        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+        listRef.current?.scrollToOffset({
+          offset: 0,
+          animated: false,
+        });
       });
+
       return () => cancelAnimationFrame(frame);
     }, [])
   );
@@ -136,7 +146,7 @@ export default function Orders() {
     <View
       style={{
         flex: 1,
-        backgroundColor: "#F8F7FC",
+        backgroundColor: "#F7F4FA",
         paddingTop: insets.top + 12,
       }}
     >
@@ -186,7 +196,7 @@ export default function Orders() {
               width: 46,
               height: 46,
               borderRadius: 15,
-              backgroundColor: "#6036B0",
+              backgroundColor: "#765795",
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -213,12 +223,12 @@ export default function Orders() {
             <MaterialCommunityIcons
               name="arrow-left"
               size={19}
-              color={palette.brown}
+              color="#765795"
             />
 
             <Text
               style={{
-                color: palette.brown,
+                color: "#765795",
                 fontWeight: "700",
                 fontSize: 13,
               }}
@@ -265,11 +275,11 @@ export default function Orders() {
                   style={{
                     backgroundColor:
                       view === item[0]
-                        ? palette.gold
-                        : palette.surfaceAlt,
+                        ? "#C9AFE9"
+                        : "#EEE8F5",
                   }}
                   textStyle={{
-                    color: "#17152B",
+                    color: view === item[0] ? "#493461" : "#655A70",
                     fontWeight: "700",
                   }}
                   onPress={() => {
@@ -321,7 +331,7 @@ export default function Orders() {
               <MaterialCommunityIcons
                 name="clipboard-text-outline"
                 size={42}
-                color={palette.gold}
+                color="#765795"
               />
 
               <Text
@@ -372,10 +382,10 @@ export default function Orders() {
                 })
               }
               style={{
-                backgroundColor: "#FFFFFF",
+                backgroundColor: "#FFFEFC",
                 borderRadius: 18,
                 borderWidth: 1,
-                borderColor: "#EEEAF4",
+                borderColor: "#E8DFF0",
                 padding: 14,
                 gap: 11,
               }}
@@ -387,19 +397,54 @@ export default function Orders() {
                   gap: 11,
                 }}
               >
-                {item.reference_image_url ? <Image source={{ uri: item.reference_image_url }} style={{ width: 58, height: 68, borderRadius: 10, backgroundColor: palette.surfaceAlt }} /> : <View style={{ width: 58, height: 68, borderRadius: 10, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}><MaterialCommunityIcons name="hanger" size={24} color={palette.muted} /></View>}
-              <View style={{ flex: 1, gap: 4 }}>
+                {item.reference_image_url ? (
+                  <Image
+                    source={{ uri: item.reference_image_url }}
+                    style={{
+                      width: 58,
+                      height: 68,
+                      borderRadius: 10,
+                      backgroundColor: palette.surfaceAlt,
+                    }}
+                  />
+                ) : (
+                  <View
+                    style={{
+                      width: 58,
+                      height: 68,
+                      borderRadius: 10,
+                      backgroundColor: palette.surfaceAlt,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name="hanger"
+                      size={24}
+                      color={palette.muted}
+                    />
+                  </View>
+                )}
+
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  {/* Garment name */}
                   <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
                     style={{
                       fontWeight: "800",
                       color: palette.text,
                       fontSize: 15,
                     }}
                   >
-                    {item.order_number}
+                    {item.garment_names?.length
+                      ? item.garment_names.join(", ")
+                      : "Order items"}
                   </Text>
 
+                  {/* Customer name */}
                   <Text
+                    numberOfLines={1}
                     style={{
                       color: palette.muted,
                       fontSize: 13,
@@ -408,29 +453,43 @@ export default function Orders() {
                     {item.customer_name}
                   </Text>
 
+                  {/* Order number */}
                   <Text
                     style={{
                       color: palette.muted,
                       fontSize: 11,
                     }}
                   >
-                    {item.garments} garments
+                    {item.order_number}
                   </Text>
                 </View>
 
-                <StatusPill status={item.status} />
-
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={22}
-                  color={palette.muted}
-                />
+                {/* Fixed-width status and navigation column keeps every card aligned. */}
+                <View
+                  style={{
+                    width: 132,
+                    flexShrink: 0,
+                    alignItems: "flex-end",
+                    justifyContent: "space-between",
+                    alignSelf: "stretch",
+                    paddingVertical: 2,
+                  }}
+                >
+                  <View style={{ width: "100%", alignItems: "flex-end" }}>
+                    <StatusPill status={item.status} />
+                  </View>
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={22}
+                    color={palette.muted}
+                  />
+                </View>
               </View>
 
               <View
                 style={{
                   height: 1,
-                  backgroundColor: palette.border,
+                  backgroundColor: "#E8DFF0",
                 }}
               />
 

@@ -303,9 +303,6 @@ export default function Dashboard() {
           <Text style={{ fontSize: 22, fontWeight: "800", color: palette.text }}>
             Sri Vrindavan
           </Text>
-          <Text style={{ fontSize: 12, color: palette.muted }}>
-            Bespoke Garments & Tailoring
-          </Text>
           <View
             style={{
               alignSelf: "flex-start",

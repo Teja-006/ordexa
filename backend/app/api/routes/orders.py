@@ -465,9 +465,29 @@ async def search(
         .limit(20)
     )
 
+    orders = await cursor.to_list()
+    order_ids = [order["_id"] for order in orders]
+
+    # The garment names are stored in order_items, not in the orders document.
+    # Attach them to each list item so the mobile Orders screen can display them.
+    garment_names_by_order: dict = {order_id: [] for order_id in order_ids}
+
+    if order_ids:
+        garment_cursor = db["order_items"].find(
+            {"order_id": {"$in": order_ids}},
+            {"order_id": 1, "name": 1},
+        )
+        async for garment in garment_cursor:
+            name = str(garment.get("name") or "").strip()
+            if name:
+                garment_names_by_order.setdefault(garment["order_id"], []).append(name)
+
+    for order in orders:
+        order["garment_names"] = garment_names_by_order.get(order["_id"], [])
+
     return {
         "total": await collection.count_documents(match),
-        "items": clean(await cursor.to_list()),
+        "items": clean(orders),
     }
 
 

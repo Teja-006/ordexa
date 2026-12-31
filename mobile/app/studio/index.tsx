@@ -262,10 +262,7 @@ export default function Studio() {
               letterSpacing: -0.7,
             }}
           >
-            Ordexa Studio
-          </Text>
-          <Text style={{ color: palette.muted, fontSize: 13 }}>
-            Create, plan and publish for Sri Vrindavan.
+            AI Studio
           </Text>
         </View>
 
