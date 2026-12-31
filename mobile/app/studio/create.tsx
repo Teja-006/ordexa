@@ -289,7 +289,7 @@ export default function StudioCreate() {
                 height: 29,
                 borderRadius: 15,
                 backgroundColor:
-                  index === 0 ? palette.brown : "#EBDCC8",
+                  index === 0 ? palette.brown : "#E5DDF0",
                 alignItems: "center",
                 justifyContent: "center",
               }}
