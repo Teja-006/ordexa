@@ -9,6 +9,8 @@ progress, payments and day-to-day shop activity. The aim is simple:
 spend less time checking notebooks and chasing updates, and have the
 important details in one place.
 
+This project is under active development.
+
 This repository contains the mobile app and the API that powers it.
 
 ## What it does
