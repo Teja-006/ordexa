@@ -56,16 +56,16 @@ export default function SecurityScreen() {
   const verified = me?.email_verified !== false;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: palette.background }} contentContainerStyle={{ padding: 19, gap: 18 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: "#F7F5FB" }} contentContainerStyle={{ padding: 19, gap: 18 }}>
       <PageTitle title="Security" subtitle="Manage your account security and access." />
 
       <Section title="Account protection">
         {loading ? (
-          <View style={{ padding: 22, alignItems: "center" }}><ActivityIndicator color={palette.brown} /></View>
+          <View style={{ padding: 22, alignItems: "center" }}><ActivityIndicator color={"#66527F"} /></View>
         ) : (
           <View style={{ padding: 15, gap: 12 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#EEE9F6", alignItems: "center", justifyContent: "center" }}>
                 <Icon source="email-check-outline" size={23} color={verified ? palette.success : palette.warning} />
               </View>
               <View style={{ flex: 1, gap: 3 }}>
@@ -77,12 +77,12 @@ export default function SecurityScreen() {
               </View>
             </View>
             {!verified ? (
-              <Button mode="contained" buttonColor={palette.brown} textColor="#FFFFFF" loading={sending} disabled={sending || !me?.email} onPress={resend}>Send verification email</Button>
+              <Button mode="contained" buttonColor={"#66527F"} textColor="#FFFFFF" loading={sending} disabled={sending || !me?.email} onPress={resend}>Send verification email</Button>
             ) : null}
             {message ? <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 18 }}>{message}</Text> : null}
           </View>
         )}
-        <View style={{ height: 1, backgroundColor: palette.border }} />
+        <View style={{ height: 1, backgroundColor: "#E4DFEB" }} />
         <SettingRow
           icon="lock-outline"
           title="Change Password"

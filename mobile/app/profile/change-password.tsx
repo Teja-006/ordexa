@@ -41,24 +41,24 @@ export default function ChangePasswordScreen() {
   const eye = (visible: boolean, toggle: () => void) => <TextInput.Icon icon={visible ? "eye-off-outline" : "eye-outline"} onPress={toggle} />;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: palette.background }} contentContainerStyle={{ padding: 19, gap: 17 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: "#F7F5FB" }} contentContainerStyle={{ padding: 19, gap: 17 }} keyboardShouldPersistTaps="handled">
       <PageTitle title="Change Password" subtitle="Keep your Ordexa account secure with a new password." />
-      <View style={{ backgroundColor: palette.surface, borderRadius: 20, borderWidth: 1, borderColor: palette.border, padding: 17, gap: 15 }}>
+      <View style={{ backgroundColor: "#FFFFFF", borderRadius: 20, borderWidth: 1, borderColor: "#E4DFEB", padding: 17, gap: 15 }}>
         <View style={{ gap: 5 }}>
           <Text style={{ color: palette.text, fontSize: 17, fontWeight: "800" }}>Update your password</Text>
           <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19 }}>Enter your current password, then choose a new one you haven't used for this account.</Text>
         </View>
         <View style={{ gap: 5 }}>
-          <TextInput mode="outlined" label="Current password" value={current} onChangeText={setCurrent} secureTextEntry={!showCurrent} autoCapitalize="none" autoCorrect={false} outlineColor={palette.border} activeOutlineColor={palette.secondary} style={{ backgroundColor: palette.surface }} right={eye(showCurrent, () => setShowCurrent(v => !v))} />
-          <TextInput mode="outlined" label="New password" value={next} onChangeText={setNext} secureTextEntry={!showNext} autoCapitalize="none" autoCorrect={false} outlineColor={palette.border} activeOutlineColor={palette.secondary} style={{ backgroundColor: palette.surface }} right={eye(showNext, () => setShowNext(v => !v))} />
+          <TextInput mode="outlined" label="Current password" value={current} onChangeText={setCurrent} secureTextEntry={!showCurrent} autoCapitalize="none" autoCorrect={false} outlineColor={"#E4DFEB"} activeOutlineColor={"#66527F"} style={{ backgroundColor: "#FFFFFF" }} right={eye(showCurrent, () => setShowCurrent(v => !v))} />
+          <TextInput mode="outlined" label="New password" value={next} onChangeText={setNext} secureTextEntry={!showNext} autoCapitalize="none" autoCorrect={false} outlineColor={"#E4DFEB"} activeOutlineColor={"#66527F"} style={{ backgroundColor: "#FFFFFF" }} right={eye(showNext, () => setShowNext(v => !v))} />
           <HelperText type={next.length === 0 || strongEnough ? "info" : "error"}>Use at least 8 characters.</HelperText>
-          <TextInput mode="outlined" label="Confirm new password" value={confirm} onChangeText={setConfirm} secureTextEntry={!showConfirm} autoCapitalize="none" autoCorrect={false} outlineColor={palette.border} activeOutlineColor={palette.secondary} style={{ backgroundColor: palette.surface }} right={eye(showConfirm, () => setShowConfirm(v => !v))} />
+          <TextInput mode="outlined" label="Confirm new password" value={confirm} onChangeText={setConfirm} secureTextEntry={!showConfirm} autoCapitalize="none" autoCorrect={false} outlineColor={"#E4DFEB"} activeOutlineColor={"#66527F"} style={{ backgroundColor: "#FFFFFF" }} right={eye(showConfirm, () => setShowConfirm(v => !v))} />
           {confirm.length > 0 ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon source={matches ? "check-circle" : "alert-circle-outline"} size={16} color={matches ? palette.success : palette.warning} /><Text style={{ color: matches ? palette.success : palette.warning, fontSize: 12 }}>{matches ? "Passwords match" : "Passwords do not match"}</Text></View> : null}
         </View>
-        <Button mode="contained" buttonColor={palette.brown} textColor="#FFFFFF" contentStyle={{ height: 50 }} labelStyle={{ fontWeight: "800" }} loading={busy} disabled={busy || !current || !strongEnough || !matches} onPress={submit}>Update Password</Button>
+        <Button mode="contained" buttonColor={"#66527F"} textColor="#FFFFFF" contentStyle={{ height: 50 }} labelStyle={{ fontWeight: "800" }} loading={busy} disabled={busy || !current || !strongEnough || !matches} onPress={submit}>Update Password</Button>
       </View>
-      <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 15, flexDirection: "row", gap: 11 }}>
-        <Icon source="shield-lock-outline" size={23} color={palette.secondary} />
+      <View style={{ backgroundColor: "#EEE9F6", borderRadius: 16, borderWidth: 1, borderColor: "#E4DFEB", padding: 15, flexDirection: "row", gap: 11 }}>
+        <Icon source="shield-lock-outline" size={23} color={"#66527F"} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ color: palette.text, fontWeight: "800" }}>A quick security note</Text>
           <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 18 }}>Email verification is required. After a successful password change, all devices will be signed out and you'll need to log in again.</Text>

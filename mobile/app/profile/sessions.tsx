@@ -57,46 +57,46 @@ export default function SessionsScreen() {
   const others = items.filter(item => !item.is_current);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: palette.background }} contentContainerStyle={{ padding: 19, gap: 17 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: "#F7F5FB" }} contentContainerStyle={{ padding: 19, gap: 17 }}>
       <PageTitle title="Active Devices" subtitle="Only you can see and manage devices signed into your account." />
 
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1, backgroundColor: palette.surfaceAlt, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: palette.border, gap: 3 }}>
+        <View style={{ flex: 1, backgroundColor: "#EEE9F6", borderRadius: 16, padding: 14, borderWidth: 1, borderColor: "#E4DFEB", gap: 3 }}>
           <Text style={{ color: palette.text, fontSize: 25, fontWeight: "900" }}>{loading ? "—" : items.length}</Text>
           <Text style={{ color: palette.muted, fontSize: 12 }}>Signed-in devices</Text>
         </View>
-        <View style={{ flex: 1, backgroundColor: palette.surfaceAlt, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: palette.border, gap: 3 }}>
+        <View style={{ flex: 1, backgroundColor: "#EEE9F6", borderRadius: 16, padding: 14, borderWidth: 1, borderColor: "#E4DFEB", gap: 3 }}>
           <Text style={{ color: palette.text, fontSize: 25, fontWeight: "900" }}>{loading ? "—" : others.length}</Text>
           <Text style={{ color: palette.muted, fontSize: 12 }}>Other devices</Text>
         </View>
       </View>
 
-      {loading ? <View style={{ padding: 35 }}><ActivityIndicator color={palette.brown} /></View> : error ? (
-        <View style={{ backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border, padding: 17, gap: 12 }}>
+      {loading ? <View style={{ padding: 35 }}><ActivityIndicator color={"#66527F"} /></View> : error ? (
+        <View style={{ backgroundColor: "#FFFFFF", borderRadius: 17, borderWidth: 1, borderColor: "#E4DFEB", padding: 17, gap: 12 }}>
           <Text style={{ color: palette.red, lineHeight: 20 }}>{error}</Text>
-          <Button mode="outlined" textColor={palette.brown} onPress={load}>Try again</Button>
+          <Button mode="outlined" textColor={"#66527F"} onPress={load}>Try again</Button>
         </View>
       ) : items.length === 0 ? (
-        <View style={{ backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border, padding: 22, alignItems: "center", gap: 8 }}>
+        <View style={{ backgroundColor: "#FFFFFF", borderRadius: 17, borderWidth: 1, borderColor: "#E4DFEB", padding: 22, alignItems: "center", gap: 8 }}>
           <Icon source="devices" size={34} color={palette.muted} />
           <Text style={{ color: palette.text, fontWeight: "800" }}>No active devices found</Text>
           <Text style={{ color: palette.muted, fontSize: 12, textAlign: "center" }}>Refresh this page to check your account sessions.</Text>
         </View>
       ) : items.map(item => (
-        <View key={item.session_id} style={{ backgroundColor: palette.surface, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 16, gap: 12 }}>
+        <View key={item.session_id} style={{ backgroundColor: "#FFFFFF", borderRadius: 18, borderWidth: 1, borderColor: "#E4DFEB", padding: 16, gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
-            <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
-              <Icon source={item.platform.toLowerCase().includes("ios") ? "cellphone" : item.platform.toLowerCase().includes("android") ? "android" : "monitor"} size={25} color={palette.brown} />
+            <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: "#EEE9F6", alignItems: "center", justifyContent: "center" }}>
+              <Icon source={item.platform.toLowerCase().includes("ios") ? "cellphone" : item.platform.toLowerCase().includes("android") ? "android" : "monitor"} size={25} color={"#66527F"} />
             </View>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={{ color: palette.text, fontSize: 15, fontWeight: "900" }}>{item.device_name || "Unknown device"}</Text>
               <Text style={{ color: palette.muted, fontSize: 12 }}>{item.platform}{item.app_version ? ` · Ordexa ${item.app_version}` : ""}</Text>
             </View>
-            <View style={{ backgroundColor: item.is_current ? "#E6EFE8" : palette.surfaceAlt, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 }}>
-              <Text style={{ color: item.is_current ? "#477052" : palette.secondary, fontSize: 10, fontWeight: "900" }}>{item.is_current ? "THIS DEVICE" : "SIGNED IN"}</Text>
+            <View style={{ backgroundColor: item.is_current ? "#E6EFE8" : "#EEE9F6", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Text style={{ color: item.is_current ? "#477052" : "#66527F", fontSize: 10, fontWeight: "900" }}>{item.is_current ? "THIS DEVICE" : "SIGNED IN"}</Text>
             </View>
           </View>
-          <View style={{ height: 1, backgroundColor: palette.border }} />
+          <View style={{ height: 1, backgroundColor: "#E4DFEB" }} />
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
             <Text style={{ color: palette.muted, fontSize: 11 }}>Last active</Text>
             <Text style={{ color: palette.text, fontSize: 11, fontWeight: "700", flexShrink: 1, textAlign: "right" }}>{dateLabel(item.last_active_at)}</Text>
@@ -105,12 +105,12 @@ export default function SessionsScreen() {
             <Text style={{ color: palette.muted, fontSize: 11 }}>Signed in</Text>
             <Text style={{ color: palette.text, fontSize: 11, fontWeight: "700", flexShrink: 1, textAlign: "right" }}>{dateLabel(item.created_at)}</Text>
           </View>
-          {!item.is_current ? <Button mode="outlined" textColor={palette.red} style={{ borderColor: palette.border }} loading={busy === item.session_id} disabled={!!busy} onPress={() => Alert.alert("Sign out this device?", "It will need to sign in again to access Ordexa.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => revoke(item.session_id) }])}>Sign out this device</Button> : null}
+          {!item.is_current ? <Button mode="outlined" textColor={palette.red} style={{ borderColor: "#E4DFEB" }} loading={busy === item.session_id} disabled={!!busy} onPress={() => Alert.alert("Sign out this device?", "It will need to sign in again to access Ordexa.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => revoke(item.session_id) }])}>Sign out this device</Button> : null}
         </View>
       ))}
 
-      {!loading && !error && others.length > 0 ? <Button mode="contained" buttonColor={palette.brown} textColor="#FFFFFF" contentStyle={{ height: 49 }} loading={busy === "others"} disabled={!!busy} onPress={() => Alert.alert("Sign out other devices?", "This device will remain signed in. All other devices will need to log in again.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out others", style: "destructive", onPress: revokeOthers }])}>Sign out all other devices</Button> : null}
-      <Button mode="text" textColor={palette.brown} icon="refresh" onPress={load} disabled={!!busy || loading}>Refresh devices</Button>
+      {!loading && !error && others.length > 0 ? <Button mode="contained" buttonColor={"#66527F"} textColor="#FFFFFF" contentStyle={{ height: 49 }} loading={busy === "others"} disabled={!!busy} onPress={() => Alert.alert("Sign out other devices?", "This device will remain signed in. All other devices will need to log in again.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out others", style: "destructive", onPress: revokeOthers }])}>Sign out all other devices</Button> : null}
+      <Button mode="text" textColor={"#66527F"} icon="refresh" onPress={load} disabled={!!busy || loading}>Refresh devices</Button>
     </ScrollView>
   );
 }

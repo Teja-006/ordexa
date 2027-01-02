@@ -12,10 +12,10 @@ const choices: { value: ThemeMode; title: string; subtitle: string; icon: string
 
 export default function AppearanceScreen() {
   const { mode, setMode } = useAppearance();
-  return <ScrollView style={{ flex: 1, backgroundColor: palette.background }} contentContainerStyle={{ padding: 19, gap: 18 }}>
+  return <ScrollView style={{ flex: 1, backgroundColor: "#F7F5FB" }} contentContainerStyle={{ padding: 19, gap: 18 }}>
     <PageTitle title="Appearance" subtitle="Choose how Ordexa looks on your device." />
     <View style={{ alignItems: "center", paddingVertical: 22, gap: 8 }}>
-      <Text style={{ fontSize: 68, color: palette.brown }}>☼ ☾</Text>
+      <Text style={{ fontSize: 68, color: "#66527F" }}>☼ ☾</Text>
       <Text style={{ fontSize: 19, fontWeight: "900", color: palette.text }}>Theme</Text>
     </View>
     <Section title="Theme">
@@ -26,13 +26,13 @@ export default function AppearanceScreen() {
           onPress={() => setMode(choice.value)}
           label={choice.title}
           position="leading"
-          color={palette.brown}
+          color={"#66527F"}
           uncheckedColor={palette.muted}
           labelStyle={{ color: palette.text, fontWeight: "800", fontSize: 16 }}
           style={{ paddingVertical: 9, paddingHorizontal: 10 }}
         />
         <Text style={{ color: palette.muted, fontSize: 12, marginLeft: 58, marginTop: -10, marginBottom: 8 }}>{choice.subtitle}</Text>
-        {index !== choices.length - 1 ? <View style={{ height: 1, backgroundColor: palette.border, marginLeft: 15 }} /> : null}
+        {index !== choices.length - 1 ? <View style={{ height: 1, backgroundColor: "#E4DFEB", marginLeft: 15 }} /> : null}
       </View>)}
     </Section>
     <InfoCard><Text style={{ color: palette.text, fontWeight: "800", marginBottom: 4 }}>About System Default</Text><Text style={{ color: palette.muted, lineHeight: 20 }}>Ordexa automatically switches between Light and Dark based on your phone's display setting when System Default is selected.</Text></InfoCard>

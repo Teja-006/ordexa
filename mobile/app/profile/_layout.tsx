@@ -11,7 +11,7 @@ export default function ProfileSettingsLayout() {
       screenOptions={{
         headerShown: false,
         contentStyle: {
-          backgroundColor: palette.background,
+          backgroundColor: "#F7F5FB",
         },
         animation: "slide_from_right",
       }}
