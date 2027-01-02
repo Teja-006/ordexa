@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { tabBarScrollHandler } from "../../src/tabBarMotion";
 import { router, useFocusEffect } from "expo-router";
 import {
@@ -13,6 +13,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAuth } from "../../src/auth";
 import { palette } from "../../src/theme";
 import { useAppearance } from "../../src/appearance";
+import ProfileThemeWipe, { ProfileThemeWipeHandle } from "../../src/ProfileThemeWipe";
 
 const PURPLE = "#65448C";
 const PURPLE_DARK = "#493461";
@@ -152,6 +153,9 @@ export default function Profile() {
   const { displayName, username, role, signOut } = useAuth();
 
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const wipeRef = useRef<ProfileThemeWipeHandle>(null);
+  const themeButtonRef = useRef<React.ElementRef<typeof View>>(null);
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const isDark = resolved === "dark";
 
@@ -180,12 +184,34 @@ export default function Profile() {
     .join("")
     .toUpperCase();
 
-  const toggleTheme = () => {
-    setMode(isDark ? "light" : "dark");
+  const toggleTheme = async () => {
+    if (isTransitioning) return;
+    setIsTransitioning(true);
+
+    try {
+      const screenshot = await wipeRef.current?.capture();
+      if (!screenshot) throw new Error("Unable to capture Profile screen");
+
+      themeButtonRef.current?.measureInWindow((x, y, width, height) => {
+        const nextMode = isDark ? "light" : "dark";
+        wipeRef.current?.reveal(
+          screenshot,
+          x + width / 2,
+          y + height / 2,
+          () => { void setMode(nextMode); },
+          () => setIsTransitioning(false)
+        );
+      });
+    } catch (error) {
+      console.warn("Profile theme transition failed:", error);
+      await setMode(isDark ? "light" : "dark");
+      setIsTransitioning(false);
+    }
   };
 
   return (
-    <Animated.ScrollView
+    <ProfileThemeWipe ref={wipeRef}>
+      <Animated.ScrollView
       ref={scrollRef}
       onScroll={tabBarScrollHandler}
       scrollEventThrottle={16}
@@ -252,8 +278,10 @@ export default function Profile() {
           </Pressable>
 
           {/* Direct light / dark toggle */}
+          <View ref={themeButtonRef} collapsable={false}>
           <Pressable
             onPress={toggleTheme}
+            disabled={isTransitioning}
             style={{
               width: 42,
               height: 42,
@@ -275,6 +303,7 @@ export default function Profile() {
               color={PURPLE}
             />
           </Pressable>
+          </View>
         </View>
       </View>
 
@@ -544,6 +573,7 @@ export default function Profile() {
       >
         Sign out
       </Button>
-    </Animated.ScrollView>
+      </Animated.ScrollView>
+    </ProfileThemeWipe>
   );
 }
